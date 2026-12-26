@@ -366,7 +366,7 @@ verify that FinSight is running. The FinSight readiness response includes
 |---|---|---|
 | XBRL parsing vs 14 published figures; 0 unexplained gaps; identity holds in 278 periods | `ResearchAgent` tool loop: dev + test + the natural-phrasing probe, all vs the router (ERROR_ANALYSIS 3c) | `--llm claude` specifically; LLM judge; refusal-fallback request shape |
 | Section detection: 60/60 filings yield all core Items | 12-question manual smoke test across 5 categories (`scripts/smoke_test_agent.py`) | `finsight ingest`/`process`/`index` run *inside* the Docker container against the real corpus (`finsight index` was smoke-tested to 200 chunks there, not the full 23,221, ERROR_ANALYSIS 3h) |
-| API load test (no LLM), 785 hermetic tests, 6 import-linter contracts | `finsight serve --llm ollama` end to end: `/readyz`, a real `/v1/query`, and the Streamlit Ask page in a browser (ADR-0012); **the full Docker Compose stack (`api`+`ui`+`qdrant`), also end to end, same way** (ERROR_ANALYSIS 3h) | `--llm claude` in Docker (needs a real API key); multi-worker/Qdrant-server scaling under load |
+| API load test (no LLM), hermetic test suite, import-linter contracts | `finsight serve --llm ollama` end to end: `/readyz`, a real `/v1/query`, and the Streamlit Ask page in a browser (ADR-0012); **the full Docker Compose stack (`api`+`ui`+`qdrant`), also end to end, same way** (ERROR_ANALYSIS 3h) | `--llm claude` in Docker (needs a real API key); multi-worker/Qdrant-server scaling under load |
 | Retrieval ablations, header ablation, metadata-filter effect |  | Streaming beyond replayed trace events |
 | Tool router vs RAG, paired, on held-out companies |  | Human-verified gold set (`gold_v2`) |
 
