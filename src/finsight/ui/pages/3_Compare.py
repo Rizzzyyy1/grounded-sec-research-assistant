@@ -1,48 +1,83 @@
-"""Compare page: peers side by side on one metric or ratio."""
+"""Company comparison: up to four companies on one figure, for a year they share."""
 
 from __future__ import annotations
 
 import pandas as pd
-import plotly.express as px
 import streamlit as st
 
 from finsight.ui.client import ApiClient, ApiError
+from finsight.ui.components.charts import lines
+from finsight.ui.components.text import CALCULATION, FIGURES, display
 
-st.set_page_config(page_title="Compare - FinSight", page_icon="📊", layout="wide")
-st.title("Compare")
+st.set_page_config(page_title="FinSight - Company comparison", layout="wide")
+st.title("Company comparison")
+st.caption(f"**{CALCULATION}S** from reported SEC data")
 
 api = ApiClient()
 try:
-    tickers = [c["ticker"] for c in api.companies()]
+    companies = {c["ticker"]: c for c in api.companies() if c["fiscal_years"]}
 except ApiError as exc:
-    st.error(str(exc))
+    st.error("The company list could not be loaded. Please reload the page.")
+    st.caption(f"Details: {exc}")
     st.stop()
 
-chosen = st.sidebar.multiselect("Companies", tickers, default=tickers[:4])
-ratio = st.sidebar.selectbox(
-    "Ratio", ["net_margin", "operating_margin", "gross_margin", "roe", "roa", "current_ratio"]
-)
-
-if len(chosen) >= 2:
-    rows, skipped = [], {}
-    for t in chosen:
-        series = api.ratios(t, [ratio])["ratios"][ratio]
-        rows += [
-            {"ticker": t, "fiscal_year": p["fiscal_year"], "value": p["value"]}
-            for p in series["points"]
-        ]
-        if not series["points"]:
-            skipped[t] = "not applicable / not reported"
-    if rows:
-        df = pd.DataFrame(rows)
-        st.plotly_chart(
-            px.line(df, x="fiscal_year", y="value", color="ticker", markers=True, title=ratio),
-            use_container_width=True,
-        )
-        latest = df[df.fiscal_year == df.fiscal_year.max()].sort_values("value", ascending=False)
-        st.subheader(f"Ranking, fiscal {int(df.fiscal_year.max())}")
-        st.dataframe(latest.reset_index(drop=True), use_container_width=True)
-    for t, why in skipped.items():
-        st.info(f"{t}: {why}")
-else:
+left, right = st.columns([3, 1])
+chosen = left.multiselect(
+    "Companies (two to four)", list(companies), default=list(companies)[:3], max_selections=4,
+    format_func=lambda t: companies[t]["name"],
+)  # fmt: skip
+metric = right.selectbox("Figure", list(FIGURES), format_func=lambda m: FIGURES[m][0])
+if len(chosen) < 2:
     st.info("Pick at least two companies.")
+    st.stop()
+
+label, kind = FIGURES[metric]
+values: dict[str, dict[int, float]] = {}
+try:
+    for t in chosen:
+        if kind == "usd":
+            points = api.financials(t, [metric])["metrics"][metric]
+        else:
+            points = api.ratios(t, [metric])["ratios"][metric]["points"]
+        values[t] = {p["fiscal_year"]: p["value"] for p in points}
+except ApiError as exc:
+    st.error("Some figures could not be loaded. Please try another selection.")
+    st.caption(f"Details: {exc}")
+    st.stop()
+
+for t in [t for t in chosen if not values[t]]:
+    reason = companies[t]["known_gaps"].get(metric, "It does not apply to this company.")
+    st.info(f"{companies[t]['name']} does not report {label.lower()}. {reason}")
+have = [t for t in chosen if values[t]]
+shared = sorted(set.intersection(*(set(values[t]) for t in have))) if have else []
+if len(have) < 2 or not shared:
+    st.stop()
+
+st.plotly_chart(
+    lines([{"year": y, "series": t, "value": v} for t in have for y, v in sorted(values[t].items())
+           if y in shared], kind=kind),
+    use_container_width=True, key="compare",
+)  # fmt: skip
+st.caption("US dollars, billions" if kind == "usd" else label)
+
+year = st.selectbox("Rank by fiscal year", shared[::-1], format_func=lambda y: f"FY{y}")
+ranked = sorted(have, key=lambda t: -values[t][year])
+st.dataframe(
+    pd.DataFrame(
+        [
+            {
+                "Rank": i,
+                "Company": companies[t]["name"],
+                f"{label}, FY{year}": display(values[t][year], kind),
+                "Fiscal year ends (MM-DD)": companies[t]["fiscal_year_end"],
+            }
+            for i, t in enumerate(ranked, start=1)
+        ]
+    ),
+    hide_index=True,
+    use_container_width=True,
+)
+st.caption(
+    f"Only years all of these companies have are shown, up to FY{shared[-1]}. Companies close their "
+    "books in different months, so the same fiscal year can cover different calendar periods."
+)

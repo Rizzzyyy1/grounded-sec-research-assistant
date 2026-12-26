@@ -152,4 +152,4 @@ def format_value(value: float, kind: str) -> str:
         return f"{value:.2f}x"
     if kind == "days":
         return f"{value:.1f} days"
-    return f"${value:,.0f}"
+    return f"-${-value / 1e6:,.0f} million" if value < 0 else f"${value / 1e6:,.0f} million"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import shutil
@@ -14,10 +15,12 @@ import pytest
 from finsight.agent.tools import AgentContext
 from finsight.api.demo import DEMO_LLM_PROVIDER, build_demo_services, start_demo
 from finsight.core.exceptions import ConfigError
-from finsight.core.schemas import FilingRef, FiscalPeriod, FormType
+from finsight.core.schemas import Answer, FilingRef, FiscalPeriod, FormType
+from finsight.evaluation.grading import Grade, Verdict
+from finsight.evaluation.regrade import Regraded
 from finsight.indexing.sparse_index import SparseIndex
 from finsight.ingestion.xbrl.store import FactStore
-from finsight.processing.pipeline import write_chunks
+from finsight.processing.pipeline import read_chunks, write_chunks
 
 pytestmark = pytest.mark.unit
 LOCAL_PATH = "/Users/someone/finsight/data/raw/doc.htm"
@@ -88,19 +91,56 @@ def test_a_local_path_anywhere_stops_the_build(tmp_path: Path, bundle_script: Mo
         bundle_script.assert_nothing_private(tmp_path)
 
 
-def test_saved_answers_keep_every_question_including_failures(
+def test_a_local_path_inside_a_compressed_file_is_found(
+    ctx: AgentContext, tmp_path: Path, bundle_script: ModuleType
+) -> None:
+    chunk = next(iter(ctx.retriever.catalogue.values()))
+    filler = "ordinary words about revenue " * 200
+    write_chunks([chunk.model_copy(update={"text": filler + LOCAL_PATH})], tmp_path / "c.parquet")
+    with pytest.raises(SystemExit, match="a local path"):
+        bundle_script.assert_nothing_private(tmp_path)
+
+
+def test_exported_passages_drop_only_the_search_text(
+    ctx: AgentContext, tmp_path: Path, bundle_script: ModuleType
+) -> None:
+    chunks = list(ctx.retriever.catalogue.values())
+    write_chunks(chunks, tmp_path / "in.parquet")
+    assert bundle_script.export_chunks(tmp_path / "in.parquet", tmp_path / "out.parquet") == 5
+    out = read_chunks(tmp_path / "out.parquet")
+    assert [(c.id, c.text, c.metadata) for c in out] == [(c.id, c.text, c.metadata) for c in chunks]
+    assert all(c.embed_text is None for c in out)
+
+
+def test_saved_answers_keep_failures_and_both_grades(bundle_script: ModuleType) -> None:
+    def row(question: str, text: str | None, original: bool | None, grade: Grade) -> Regraded:
+        answer = None if text is None else Answer(question=question, text=text, model="m")
+        return Regraded(question, question, answer, original, Verdict(grade, "why"))
+
+    saved = bundle_script.saved_answers(
+        "run-1",
+        [
+            row("a", "42", True, Grade.CORRECT),
+            row("b", "32.6%", True, Grade.INCORRECT),
+            row("c", '{"name": "search"}', None, Grade.NOT_EVALUATED),
+            row("d", None, False, Grade.INCORRECT),
+        ],
+    )
+    assert saved["model"] == "m" and saved["counts"]["incorrect"] == 2
+    assert [a["text"] for a in saved["answers"][:3]] == ["42", "32.6%", '{"name": "search"}']
+    assert [a["originally_correct"] for a in saved["answers"]] == [True, True, None, False]
+    assert [a["failed_response"] for a in saved["answers"]] == [False, False, True, False]
+    assert "no answer" in saved["answers"][3]["text"]
+
+
+def test_manifest_lists_every_file_with_its_checksum(
     tmp_path: Path, bundle_script: ModuleType
 ) -> None:
-    ok = {"text": "42", "model": "m", "warnings": [], "citations": []}
-    rows = [
-        {"question": "a", "correct": True, "error": None, "answer": ok},
-        {"question": "b", "correct": False, "error": "timeout", "answer": None},
-    ]
-    (tmp_path / "results.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
-    saved = bundle_script.saved_answers(tmp_path)
-    assert saved["model"] == "m"
-    assert [a["correct"] for a in saved["answers"]] == [True, False]
-    assert "timeout" in saved["answers"][1]["text"]
+    (tmp_path / "a.txt").write_text("abc")
+    bundle_script.write_manifest(tmp_path, {"facts": 1})
+    manifest = json.loads((tmp_path / "manifest.json").read_text())
+    assert manifest["rows"] == {"facts": 1}
+    assert manifest["files"]["a.txt"] == {"bytes": 3, "sha256": hashlib.sha256(b"abc").hexdigest()}
 
 
 def test_demo_never_configures_an_llm_even_with_credentials(

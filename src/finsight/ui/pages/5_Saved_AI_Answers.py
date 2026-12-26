@@ -1,4 +1,4 @@
-"""Saved answers from one recorded evaluation run of the LLM agent - every question, unfiltered."""
+"""Recorded AI answers from one evaluation run - every question, unfiltered."""
 
 from __future__ import annotations
 
@@ -7,40 +7,61 @@ from pathlib import Path
 
 import streamlit as st
 
-from finsight.ui.components.text import plain_dollars
+from finsight.ui.components.text import RECORDED, plain_dollars
 
-st.set_page_config(page_title="Saved AI answers - FinSight", page_icon="📊", layout="wide")
-st.title("Saved AI answers")
+st.set_page_config(page_title="FinSight - Recorded AI answers", layout="wide")
+st.title("Recorded AI answers")
 
 SAVED = Path("demo_data") / "saved_answers.json"
-LABELS = {True: "✅ Correct", False: "❌ Incorrect", None: "➖ Not scored"}
+GRADES = {
+    "correct": "Correct",
+    "partially_correct": "Partially correct",
+    "incorrect": "Incorrect",
+    "unverified": "Unverified",
+    "not_evaluated": "Not evaluated",
+}
 
 if not SAVED.is_file():
-    st.info("None yet - run `python scripts/build_demo_bundle.py`.")
+    st.info("No recorded answers are included in this copy.")
     st.stop()
 
 saved = json.loads(SAVED.read_text(encoding="utf-8"))
-answers = saved["answers"]
-scored = [a for a in answers if a["correct"] is not None]
-n_correct = sum(a["correct"] for a in scored)
+answers, counts = saved["answers"], saved["counts"]
+graded = [a for a in answers if a["originally_correct"] is not None]
+before = sum(a["originally_correct"] for a in graded)
 
-st.caption(f"Model: {saved['model']} - recorded run: {saved['run']} - nothing here runs live.")
+st.warning(
+    f"**{RECORDED}.** Nothing on this page is generated live. A small AI model ({saved['model']}) "
+    "wrote these answers during testing, and they are shown exactly as written."
+)
+for column, (grade, label) in zip(
+    st.columns(4),
+    [(g, GRADES[g]) for g in ("correct", "incorrect", "partially_correct", "not_evaluated")],
+    strict=True,
+):
+    column.metric(label, counts[grade])
 st.markdown(
-    f"All {len(answers)} questions from one evaluation run are shown, including the failures. "
-    f"The {len(scored)} questions with a checkable answer were scored automatically: "
-    f"**{n_correct} of {len(scored)} correct**. This question set was looked at while fixing the "
-    "agent, so the score is not from untouched data."
+    f"All {len(answers)} questions from one run are here. **{counts['correct']} of the {len(graded)} with a "
+    f"reference answer are correct.** An earlier, looser rule counted {before}, because it accepted growth "
+    "rates that were slightly wrong. The other answers were never checked, so nothing is claimed about "
+    "them. These questions were reused while the system was being fixed, so this is not an independent test."
 )
 
-choice = st.radio("Show", ["All", *LABELS.values()], horizontal=True)
+choice = st.radio("Show", ["All", *[v for g, v in GRADES.items() if counts[g]]], horizontal=True)
 for a in answers:
-    label = LABELS[a["correct"]]
+    label = GRADES[a["grade"]]
     if choice not in ("All", label):
         continue
-    with st.expander(plain_dollars(f"{label} - {a['question']}")):
-        st.markdown(plain_dollars(a["text"]))
+    with st.expander(plain_dollars(f"{label}: {a['question']}")):
+        if a["failed_response"]:
+            st.error("The model printed an internal command instead of an answer.")
+            st.code(a["text"], language=None)
+        else:
+            st.markdown(plain_dollars(a["text"]))
+        st.caption(plain_dollars(f"Grade: {label}. {a['reason'][0].upper()}{a['reason'][1:]}."))
+        if a["originally_correct"] and a["grade"] != "correct":
+            st.caption("The original, looser rule marked this answer correct.")
         for c in a["citations"]:
-            source = f"{c['ticker']} FY{c['fiscal_year']}"
-            st.markdown(f"[{c['source_id']}: {source}]({c['url']})")
+            st.markdown(f"* [{c['source_id']}: {c['ticker']} FY{c['fiscal_year']}, sec.gov]({c['url']})")
         for w in a["warnings"]:
-            st.warning(plain_dollars(w))
+            st.caption(plain_dollars(f"Automatic check: {w}"))

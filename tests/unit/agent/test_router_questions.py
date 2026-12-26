@@ -1,0 +1,87 @@
+"""Plain-language questions through the router: phrasing, missing years, growth and refusals."""
+
+from __future__ import annotations
+
+import pytest
+
+from finsight.agent.router import ToolRouterAgent
+from finsight.agent.tools import AgentContext, ToolError, dispatch
+from finsight.core.schemas import Answer
+
+pytestmark = pytest.mark.unit
+
+
+@pytest.fixture
+def router(ctx: AgentContext) -> ToolRouterAgent:
+    return ToolRouterAgent(ctx, lambda q: Answer(question=q, text="quoted text", model="rag"))
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What was Apple's revenue in 2024?",
+        "AAPL revenue FY24",
+        "How much did Apple make in sales in fiscal 2024?",
+        "apple's total net sales for fiscal year 2024",
+        "What is Apple's latest revenue?",
+        "How much revenue did Apple have?",
+    ],
+)
+def test_phrasings_of_one_question_give_one_answer(router: ToolRouterAgent, question: str) -> None:
+    a = router.answer(question)
+    assert not a.abstained and "$391,035 million" in a.text
+
+
+def test_growth_shows_years_figures_formula_and_both_sources(router: ToolRouterAgent) -> None:
+    a = router.answer("How much did Apple's revenue grow from 2022 to 2024?")
+    for part in ("17.6%", "fiscal 2022", "fiscal 2024", "$332,380 million", "$391,035 million"):
+        assert part in a.text
+    assert "(end - start) / start" in a.text and "8.5% a year" in a.text
+    assert {c.fiscal_year for c in a.citations} == {2022, 2024}
+    assert [c.name for c in a.tool_calls] == ["compute_growth"]
+
+
+def test_a_ratio_that_did_not_move_is_called_unchanged(router: ToolRouterAgent) -> None:
+    a = router.answer("How did Apple's gross margin change from 2022 to 2024?")
+    assert "was unchanged, to the precision shown" in a.text  # constant in the fixture
+
+
+def test_over_time_covers_every_year_in_the_dataset(router: ToolRouterAgent) -> None:
+    a = router.answer("How has Apple's revenue changed over time?")
+    assert "fiscal 2022 to fiscal 2024" in a.text
+
+
+def test_a_plain_comparison_uses_a_year_both_companies_have(router: ToolRouterAgent) -> None:
+    a = router.answer("Compare Apple and Microsoft")
+    assert "Fiscal 2024" in a.text and "$391,035 million" in a.text and "$245,122 million" in a.text
+    assert {c.ticker for c in a.citations} == {"AAPL", "MSFT"}
+
+
+@pytest.mark.parametrize(
+    ("question", "reason"),
+    [
+        ("What was the revenue in 2024?", "needs_clarification"),
+        ("What was Netflix's revenue in 2024?", "needs_clarification"),
+        ("What was Apple's revenue in 2030?", "tool_error"),
+        ("What was Apple's stock price in 2024?", "not_in_filings"),
+        ("Who won the world cup?", "unsupported_request"),
+        ("Tell me a joke", "unsupported_request"),
+    ],
+)
+def test_what_cannot_be_answered_is_refused_not_guessed(
+    router: ToolRouterAgent, question: str, reason: str
+) -> None:
+    a = router.answer(question)
+    assert a.abstained and a.abstain_reason == reason
+    assert "$" not in a.text
+
+
+def test_product_revenue_never_returns_the_company_total(router: ToolRouterAgent) -> None:
+    a = router.answer("What was Apple's iPhone revenue in 2024?")
+    assert "$391,035" not in a.text and "whole companies" in a.text
+
+
+def test_growth_tool_rejects_reversed_years(ctx: AgentContext) -> None:
+    with pytest.raises(ToolError):
+        dispatch(ctx, "compute_growth",
+                 {"ticker": "AAPL", "metric": "revenue", "start_year": 2024, "end_year": 2022})  # fmt: skip

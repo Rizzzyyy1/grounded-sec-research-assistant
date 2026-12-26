@@ -34,7 +34,9 @@ class ApiClient:
                 detail = response.json().get("detail", response.text)
             except ValueError:
                 detail = response.text
-            raise ApiError(f"{response.status_code}: {detail}")
+            if isinstance(detail, list):  # FastAPI validation errors
+                detail = "; ".join(str(d.get("msg", d)) for d in detail)
+            raise ApiError(str(detail))
         return response.json()
 
     def ready(self) -> dict[str, Any]:
@@ -55,3 +57,14 @@ class ApiClient:
     def ratios(self, ticker: str, names: list[str], years: str | None = None) -> dict[str, Any]:
         params = {"names": ",".join(names), **({"years": years} if years else {})}
         return self._request("GET", f"/v1/companies/{ticker}/ratios", params=params)  # type: ignore[no-any-return]
+
+    def growth(self, ticker: str, metric: str, start: int, end: int) -> dict[str, Any]:
+        params = {"metric": metric, "start": start, "end": end}
+        return self._request("GET", f"/v1/companies/{ticker}/growth", params=params)  # type: ignore[no-any-return]
+
+    def search(
+        self, query: str, ticker: str | None = None, year: int | None = None, k: int = 8
+    ) -> list[dict[str, Any]]:
+        params: dict[str, Any] = {"q": query, "k": k}
+        params |= {name: v for name, v in (("ticker", ticker), ("year", year)) if v is not None}
+        return self._request("GET", "/v1/search", params=params)["passages"]  # type: ignore[no-any-return]

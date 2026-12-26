@@ -39,7 +39,7 @@ from finsight.generation.prompts import ABSTAIN_TOKEN, DECLINE_ADVICE, NO_EVIDEN
 from finsight.generation.verification import financial_figures_in, unverified_numbers
 
 log = get_logger(__name__)
-AGENT_PROMPT_VERSION = "agent-v1"
+AGENT_PROMPT_VERSION = "agent-v2"
 
 AGENT_SYSTEM = f"""\
 You are FinSight, a research agent for financial analysts covering a fixed set of US public \
@@ -47,7 +47,8 @@ companies through their SEC filings. You have tools; use them, then write the an
 
 How to work:
 - Numbers come from tools, never from memory or your own arithmetic. Use get_financial_metric for \
-reported figures, compute_ratio for ratios, and compare_companies for rankings. Quote figures \
+reported figures, compute_ratio for ratios, compute_growth for any change between years, and \
+compare_companies for rankings. Quote figures \
 exactly as the tool returns them, with the fiscal year they belong to.
 - Explanations come from the filings. Use search_filings for reasons, risks, strategy and policy, \
 and get_risk_factor_changes for what changed in the risk factors between years.

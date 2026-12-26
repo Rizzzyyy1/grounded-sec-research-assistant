@@ -19,11 +19,11 @@ import numpy as np
 
 from finsight.core.schemas import Answer
 from finsight.evaluation.datasets import GoldExample
+from finsight.evaluation.grading import Grade, Verdict, grade
 from finsight.evaluation.metrics.generation import (
     CitationHygiene,
     abstention_scores,
     citation_hygiene,
-    rule_correct,
 )
 from finsight.evaluation.metrics.retrieval import DEFAULT_KS, score_ranking
 from finsight.evaluation.stats import Interval, bootstrap_ci
@@ -81,6 +81,14 @@ class GenerationRow:
     error: str | None = None
     correct: bool | None = None
     hygiene: CitationHygiene | None = None
+    verdict: Verdict | None = None
+
+
+def _as_bool(verdict: Verdict) -> bool | None:
+    """Accuracy counts fully correct answers only; ungraded questions are left out."""
+    if verdict.grade in (Grade.NOT_EVALUATED, Grade.UNVERIFIED):
+        return None
+    return verdict.grade is Grade.CORRECT
 
 
 def _evaluate(example: GoldExample, answer_fn: Callable[[str], Answer]) -> GenerationRow:
@@ -88,8 +96,9 @@ def _evaluate(example: GoldExample, answer_fn: Callable[[str], Answer]) -> Gener
         answer = answer_fn(example.question)
     except Exception as exc:  # one bad example must not abort a long run
         return GenerationRow(example, None, error=f"{type(exc).__name__}: {exc}")
+    verdict = grade(example.question, example.expected, answer)
     return GenerationRow(
-        example, answer, correct=rule_correct(example.expected, answer),
+        example, answer, correct=_as_bool(verdict), verdict=verdict,
         hygiene=None if answer.abstained else citation_hygiene(answer),
     )  # fmt: skip
 

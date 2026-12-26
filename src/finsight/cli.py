@@ -560,6 +560,7 @@ def eval_run(
     ] = None,
 ) -> None:
     """Score a system end to end on the gold set; writes reports/runs/<id>/."""
+    from finsight.evaluation.grading import GRADER_VERSION  # noqa: PLC0415
     from finsight.evaluation.report import (  # noqa: PLC0415
         git_state,
         new_run_dir,
@@ -590,6 +591,7 @@ def eval_run(
     summary = summarize_generation(rows)
     config = {
         "system": system, "llm": llm, "split": split, "n_questions": len(examples),
+        "grader": GRADER_VERSION,
         "retrieval": settings.retrieval.model_dump(), "llm_settings": settings.llm.model_dump(),
         "index": {"embedding": manifest.embedding_model, "n_chunks": manifest.n_chunks,
                   "corpus_hash": manifest.corpus_hash},

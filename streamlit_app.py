@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent
 UI = ROOT / "src" / "finsight" / "ui"
 
 
-@st.cache_resource(show_spinner="Loading 60 annual reports (first visit only)...")
+@st.cache_resource(show_spinner="Loading 60 annual reports. This happens once after the app wakes up...")
 def demo_url() -> str:
     return start_demo(ROOT)
 
@@ -26,11 +26,11 @@ os.environ["FINSIGHT_API_URL"] = demo_url()
 
 st.navigation(
     [
-        st.Page(UI / "demo_home.py", title="Home", icon="📊", default=True),
-        st.Page(UI / "pages" / "1_Ask.py", title="Ask"),
-        st.Page(UI / "pages" / "2_Company_Explorer.py", title="Company Explorer"),
-        st.Page(UI / "pages" / "3_Compare.py", title="Compare"),
-        st.Page(UI / "pages" / "5_Saved_AI_Answers.py", title="Saved AI answers"),
-        st.Page(UI / "pages" / "4_Evaluation.py", title="Evaluation"),
+        st.Page(UI / "pages" / "1_Ask.py", title="Research assistant", default=True),
+        st.Page(UI / "pages" / "2_Company_Explorer.py", title="Company overview"),
+        st.Page(UI / "pages" / "3_Compare.py", title="Company comparison"),
+        st.Page(UI / "pages" / "4_Filing_Search.py", title="SEC filing search"),
+        st.Page(UI / "pages" / "5_Saved_AI_Answers.py", title="Recorded AI answers"),
+        st.Page(UI / "pages" / "6_Evaluation.py", title="Evaluation and methodology"),
     ]
 ).run()

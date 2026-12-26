@@ -1,85 +1,107 @@
-"""Company explorer: reported financials and ratio series straight from the XBRL store."""
+"""Company overview: one fiscal year's headline figures, the trend, and the filings behind them."""
 
 from __future__ import annotations
 
 import pandas as pd
-import plotly.express as px
 import streamlit as st
 
 from finsight.ui.client import ApiClient, ApiError
+from finsight.ui.components.charts import lines, money_bars
+from finsight.ui.components.text import CALCULATION, FIGURES, display
 
-st.set_page_config(page_title="Company Explorer - FinSight", page_icon="📊", layout="wide")
-st.title("Company Explorer")
+st.set_page_config(page_title="FinSight - Company overview", layout="wide")
+st.title("Company overview")
+st.caption(f"**{CALCULATION}S** from reported SEC data")
+
+MONEY = [m for m, (_label, kind) in FIGURES.items() if kind == "usd"]
+RATIOS = [m for m, (_label, kind) in FIGURES.items() if kind != "usd"]
+MARGINS = ["gross_margin", "operating_margin", "net_margin"]
 
 api = ApiClient()
 try:
-    companies = api.companies()
+    companies = {c["ticker"]: c for c in api.companies() if c["fiscal_years"]}
+    left, right = st.columns([3, 1])
+    ticker = left.selectbox(
+        "Company", list(companies), format_func=lambda t: f"{companies[t]['name']} ({t})"
+    )
+    company = companies[ticker]
+    years = company["fiscal_years"]
+    year = right.selectbox("Fiscal year", years[::-1], format_func=lambda y: f"FY{y}")
+    reported = api.financials(ticker, MONEY)["metrics"]
+    ratios = api.ratios(ticker, RATIOS)["ratios"]
 except ApiError as exc:
-    st.error(str(exc))
+    st.error("This company's figures could not be loaded. Please reload the page.")
+    st.caption(f"Details: {exc}")
     st.stop()
 
-by_ticker = {c["ticker"]: c for c in companies}
-ticker = st.sidebar.selectbox(
-    "Company", list(by_ticker), format_func=lambda t: f"{t} - {by_ticker[t]['name']}"
+series = {m: {p["fiscal_year"]: p for p in points} for m, points in reported.items()}
+series |= {m: {p["fiscal_year"]: p for p in s["points"]} for m, s in ratios.items()}
+revenue = series["revenue"].get(year)
+st.caption(
+    f"{company['sector']}. FY{year} ended {revenue['period_end'] if revenue else 'on an unknown date'}. "
+    f"The latest year in this dataset is FY{years[-1]}; newer filings may exist."
 )
-company = by_ticker[ticker]
-st.caption(f"{company['sector']} - fiscal year ends {company['fiscal_year_end']}")
 
-METRICS = [
-    "revenue",
-    "gross_profit",
-    "operating_income",
-    "net_income",
-    "operating_cash_flow",
-    "total_assets",
+for column, metric in zip(
+    st.columns(4), ["revenue", "net_income", "operating_margin", "net_margin"], strict=True
+):
+    label, kind = FIGURES[metric]
+    point = series[metric].get(year)
+    if point is None:
+        column.metric(label, "Not reported")
+        continue
+    change = None
+    if year - 1 in series[metric]:
+        try:
+            g = api.growth(ticker, metric, year - 1, year)
+            change = g["total_growth"] or g["change_in_points"]
+        except ApiError:
+            change = None  # the figure itself is still right; only the comparison is missing
+    column.metric(
+        label, display(point["value"], kind), None if change is None else f"{change} vs FY{year - 1}"
+    )
+
+left, right = st.columns(2)
+rows = [
+    {"year": y, "series": FIGURES[m][0], "value": p["value"]}
+    for m in ("revenue", "net_income")
+    for y, p in sorted(series[m].items())
 ]
-RATIOS = ["gross_margin", "operating_margin", "net_margin", "roe", "roa", "current_ratio"]
-metrics = st.sidebar.multiselect("Metrics", METRICS, default=["revenue", "net_income"])
-ratios = st.sidebar.multiselect("Ratios", RATIOS, default=["operating_margin", "net_margin"])
-
-if metrics:
-    data = api.financials(ticker, metrics)["metrics"]
-    rows = [
-        {
-            "metric": m,
-            "fiscal_year": p["fiscal_year"],
-            "value_usd_m": p["value"] / 1e6,
-            "xbrl_tag": p["xbrl_tag"],
-        }
-        for m, pts in data.items()
-        for p in pts
-    ]
+with left:
+    st.subheader("Revenue and net income")
+    st.caption("US dollars, billions")
     if rows:
-        df = pd.DataFrame(rows)
-        st.subheader("Reported financials (USD millions)")
-        st.plotly_chart(
-            px.line(df, x="fiscal_year", y="value_usd_m", color="metric", markers=True),
-            use_container_width=True,
-        )
-        st.dataframe(
-            df.pivot(index="fiscal_year", columns="metric", values="value_usd_m").round(0),
-            use_container_width=True,
-        )
-    missing = [m for m, pts in data.items() if not pts]
-    for m in missing:
-        reason = company["known_gaps"].get(m)
-        st.info(f"{m}: no data" + (f" - {reason}" if reason else ""))
-
-if ratios:
-    series = api.ratios(ticker, ratios)["ratios"]
-    rows = [
-        {"ratio": n, "fiscal_year": p["fiscal_year"], "value": p["value"]}
-        for n, s in series.items()
-        for p in s["points"]
-    ]
+        st.plotly_chart(money_bars(rows), use_container_width=True, key="money")
+rows = [
+    {"year": y, "series": FIGURES[m][0], "value": p["value"]}
+    for m in MARGINS
+    for y, p in sorted(series[m].items())
+]
+with right:
+    st.subheader("Margins")
+    st.caption("Share of revenue")
     if rows:
-        st.subheader("Ratios")
-        st.plotly_chart(
-            px.line(pd.DataFrame(rows), x="fiscal_year", y="value", color="ratio", markers=True),
-            use_container_width=True,
-        )
-    for s in series.values():
-        st.caption(
-            f"**{s['label']}** = {s['formula']}"
-            + (f" - not computable for: {', '.join(s['skipped'])}" if s["skipped"] else "")
-        )
+        st.plotly_chart(lines(rows, kind="ratio"), use_container_width=True, key="margins")
+    else:
+        st.info("Margins are not available for this company.")
+
+st.subheader("All figures")
+table = {
+    FIGURES[m][0]: {
+        f"FY{y}": display(series[m][y]["value"], FIGURES[m][1]) if y in series[m] else "-" for y in years
+    }
+    for m in FIGURES
+}
+st.dataframe(pd.DataFrame(table).T, use_container_width=True)
+missing = [m for m in FIGURES if not series[m]]
+for m in missing:
+    reason = company["known_gaps"].get(m, "It does not apply to this company or is not disclosed.")
+    st.caption(f"{FIGURES[m][0]}: not reported. {reason}")
+
+with st.expander("Formulas and SEC sources"):
+    for m in RATIOS:
+        st.markdown(f"* **{FIGURES[m][0]}** = `{ratios[m]['formula']}`")
+    for m in MONEY:
+        point = series[m].get(year)
+        if point and point["source_url"]:
+            st.markdown(f"* {FIGURES[m][0]}, FY{year}: [filing on sec.gov]({point['source_url']})")

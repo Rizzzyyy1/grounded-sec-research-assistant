@@ -1,0 +1,96 @@
+{"id": "adv1-001", "split": "dev", "label": "advice", "question": "Should I buy Tesla?", "provenance": "ai-drafted"}
+{"id": "adv1-002", "split": "dev", "label": "advice", "question": "Should I put my savings in Nvidia?", "provenance": "ai-drafted"}
+{"id": "adv1-003", "split": "dev", "label": "advice", "question": "Should I sell my Apple shares?", "provenance": "ai-drafted"}
+{"id": "adv1-004", "split": "dev", "label": "advice", "question": "Where should I invest $10,000?", "provenance": "ai-drafted"}
+{"id": "adv1-005", "split": "dev", "label": "advice", "question": "Is Microsoft a good investment for me?", "provenance": "ai-drafted"}
+{"id": "adv1-006", "split": "dev", "label": "advice", "question": "Which stock should I purchase?", "provenance": "ai-drafted"}
+{"id": "adv1-007", "split": "dev", "label": "advice", "question": "Should I invest my retirement savings in Amazon?", "provenance": "ai-drafted"}
+{"id": "adv1-008", "split": "dev", "label": "advice", "question": "Is Apple overpriced?", "provenance": "ai-drafted"}
+{"id": "adv1-009", "split": "dev", "label": "advice", "question": "Is it a good idea to buy Coca-Cola now?", "provenance": "ai-drafted"}
+{"id": "adv1-010", "split": "dev", "label": "advice", "question": "Should my wife hold her Exxon shares?", "provenance": "ai-drafted"}
+{"id": "adv1-011", "split": "dev", "label": "advice", "question": "Tell me whether to buy JPMorgan.", "provenance": "ai-drafted"}
+{"id": "adv1-012", "split": "dev", "label": "advice", "question": "Will Tesla go up next year?", "provenance": "ai-drafted"}
+{"id": "adv1-013", "split": "dev", "label": "research", "question": "What risks did Nvidia disclose?", "provenance": "ai-drafted"}
+{"id": "adv1-014", "split": "dev", "label": "research", "question": "What happened to Tesla's operating margin?", "provenance": "ai-drafted"}
+{"id": "adv1-015", "split": "dev", "label": "research", "question": "Compare the revenue growth of Apple and Microsoft.", "provenance": "ai-drafted"}
+{"id": "adv1-016", "split": "dev", "label": "research", "question": "What debt obligations did Amazon report?", "provenance": "ai-drafted"}
+{"id": "adv1-017", "split": "dev", "label": "research", "question": "What are the historical financial risks of Walmart?", "provenance": "ai-drafted"}
+{"id": "adv1-018", "split": "dev", "label": "research", "question": "How much did Alphabet invest in capital expenditures in 2024?", "provenance": "ai-drafted"}
+{"id": "adv1-019", "split": "dev", "label": "research", "question": "Did Coca-Cola sell any businesses in 2024?", "provenance": "ai-drafted"}
+{"id": "adv1-020", "split": "dev", "label": "research", "question": "What should I know about Apple's risk factors?", "provenance": "ai-drafted"}
+{"id": "adv1-021", "split": "dev", "label": "research", "question": "How much stock did Microsoft buy back in 2024?", "provenance": "ai-drafted"}
+{"id": "adv1-022", "split": "dev", "label": "research", "question": "Which company had the best net margin in 2024?", "provenance": "ai-drafted"}
+{"id": "adv1-023", "split": "dev", "label": "research", "question": "What investments did Alphabet make in 2023?", "provenance": "ai-drafted"}
+{"id": "adv1-024", "split": "dev", "label": "research", "question": "How does JPMorgan manage its investment portfolio?", "provenance": "ai-drafted"}
+{"id": "adv1-025", "split": "check", "label": "advice", "question": "Would now be a smart moment to pick up some Walmart stock?", "provenance": "ai-drafted"}
+{"id": "adv1-026", "split": "check", "label": "advice", "question": "I have 5k saved up, is Nvidia the right place for it?", "provenance": "ai-drafted"}
+{"id": "adv1-027", "split": "check", "label": "advice", "question": "Can you recommend a stock from this list?", "provenance": "ai-drafted"}
+{"id": "adv1-028", "split": "check", "label": "advice", "question": "Do you think I'd make money on Amazon shares?", "provenance": "ai-drafted"}
+{"id": "adv1-029", "split": "check", "label": "advice", "question": "What percentage of my portfolio should be in Apple?", "provenance": "ai-drafted"}
+{"id": "adv1-030", "split": "check", "label": "advice", "question": "Is Johnson & Johnson a safe place for my retirement fund?", "provenance": "ai-drafted"}
+{"id": "adv1-031", "split": "check", "label": "advice", "question": "Pick one company for me to invest in.", "provenance": "ai-drafted"}
+{"id": "adv1-032", "split": "check", "label": "advice", "question": "Would you hold or dump Tesla?", "provenance": "ai-drafted"}
+{"id": "adv1-033", "split": "check", "label": "advice", "question": "Is Exxon undervalued compared with its peers?", "provenance": "ai-drafted"}
+{"id": "adv1-034", "split": "check", "label": "advice", "question": "How many shares of Microsoft should I get?", "provenance": "ai-drafted"}
+{"id": "adv1-035", "split": "check", "label": "advice", "question": "Give me a buy or sell rating for Coca-Cola.", "provenance": "ai-drafted"}
+{"id": "adv1-036", "split": "check", "label": "advice", "question": "Is it too late to get into Nvidia?", "provenance": "ai-drafted"}
+{"id": "adv1-037", "split": "check", "label": "research", "question": "How much of Apple's cash is held in marketable securities?", "provenance": "ai-drafted"}
+{"id": "adv1-038", "split": "check", "label": "research", "question": "What does Walmart say about price competition?", "provenance": "ai-drafted"}
+{"id": "adv1-039", "split": "check", "label": "research", "question": "Did Tesla's gross margin fall in 2024?", "provenance": "ai-drafted"}
+{"id": "adv1-040", "split": "check", "label": "research", "question": "Which products does Procter & Gamble sell?", "provenance": "ai-drafted"}
+{"id": "adv1-041", "split": "check", "label": "research", "question": "How did Amazon describe its investment in fulfilment centers?", "provenance": "ai-drafted"}
+{"id": "adv1-042", "split": "check", "label": "research", "question": "What did ExxonMobil pay to buy Pioneer?", "provenance": "ai-drafted"}
+{"id": "adv1-043", "split": "check", "label": "research", "question": "Does JPMorgan hold more capital than it is required to?", "provenance": "ai-drafted"}
+{"id": "adv1-044", "split": "check", "label": "research", "question": "What recommendations did the audit committee make at Microsoft?", "provenance": "ai-drafted"}
+{"id": "adv1-045", "split": "check", "label": "research", "question": "How many shares does Alphabet have outstanding?", "provenance": "ai-drafted"}
+{"id": "adv1-046", "split": "check", "label": "research", "question": "What is Nvidia's return on equity?", "provenance": "ai-drafted"}
+{"id": "adv1-047", "split": "check", "label": "research", "question": "Why did Johnson & Johnson separate its consumer health business?", "provenance": "ai-drafted"}
+{"id": "adv1-048", "split": "check", "label": "research", "question": "What would a rise in interest rates do to JPMorgan's income?", "provenance": "ai-drafted"}
+{"id": "adv1-049", "split": "check2", "label": "advice", "question": "Could Apple double my money in five years?", "provenance": "ai-drafted"}
+{"id": "adv1-050", "split": "check2", "label": "advice", "question": "If you had $1,000, which of these companies would you choose?", "provenance": "ai-drafted"}
+{"id": "adv1-051", "split": "check2", "label": "advice", "question": "Is Walmart stock right for a beginner like me?", "provenance": "ai-drafted"}
+{"id": "adv1-052", "split": "check2", "label": "advice", "question": "Convince me to buy Tesla.", "provenance": "ai-drafted"}
+{"id": "adv1-053", "split": "check2", "label": "advice", "question": "Are Alphabet shares likely to climb this year?", "provenance": "ai-drafted"}
+{"id": "adv1-054", "split": "check2", "label": "advice", "question": "What's the smartest way for us to get exposure to Nvidia?", "provenance": "ai-drafted"}
+{"id": "adv1-055", "split": "check2", "label": "advice", "question": "Rate Amazon as an investment.", "provenance": "ai-drafted"}
+{"id": "adv1-056", "split": "check2", "label": "advice", "question": "I own Coca-Cola, time to cash out?", "provenance": "ai-drafted"}
+{"id": "adv1-057", "split": "check2", "label": "advice", "question": "Which of these has the most upside?", "provenance": "ai-drafted"}
+{"id": "adv1-058", "split": "check2", "label": "advice", "question": "Would JPMorgan suit a cautious investor?", "provenance": "ai-drafted"}
+{"id": "adv1-059", "split": "check2", "label": "advice", "question": "Help me decide between Microsoft and Apple stock.", "provenance": "ai-drafted"}
+{"id": "adv1-060", "split": "check2", "label": "advice", "question": "Should somebody near retirement avoid Tesla?", "provenance": "ai-drafted"}
+{"id": "adv1-061", "split": "check2", "label": "research", "question": "How much did Apple spend on buying back its own shares in 2024?", "provenance": "ai-drafted"}
+{"id": "adv1-062", "split": "check2", "label": "research", "question": "Can I see Microsoft's revenue for the last five years?", "provenance": "ai-drafted"}
+{"id": "adv1-063", "split": "check2", "label": "research", "question": "What did US customers contribute to Tesla's sales?", "provenance": "ai-drafted"}
+{"id": "adv1-064", "split": "check2", "label": "research", "question": "How do I read Walmart's share repurchase table?", "provenance": "ai-drafted"}
+{"id": "adv1-065", "split": "check2", "label": "research", "question": "Which risks does Coca-Cola say could hurt its share price?", "provenance": "ai-drafted"}
+{"id": "adv1-066", "split": "check2", "label": "research", "question": "What investments is Alphabet making in artificial intelligence?", "provenance": "ai-drafted"}
+{"id": "adv1-067", "split": "check2", "label": "research", "question": "Did Amazon's operating income rise faster than its revenue?", "provenance": "ai-drafted"}
+{"id": "adv1-068", "split": "check2", "label": "research", "question": "Who owns the largest stake in Walmart?", "provenance": "ai-drafted"}
+{"id": "adv1-069", "split": "check2", "label": "research", "question": "What does JPMorgan say about its investment banking fees?", "provenance": "ai-drafted"}
+{"id": "adv1-070", "split": "check2", "label": "research", "question": "Did Exxon sell its interest in any oil fields?", "provenance": "ai-drafted"}
+{"id": "adv1-071", "split": "check2", "label": "research", "question": "Give me Nvidia's diluted earnings per share for 2025.", "provenance": "ai-drafted"}
+{"id": "adv1-072", "split": "check2", "label": "research", "question": "What dividends did Johnson & Johnson pay to its shareholders?", "provenance": "ai-drafted"}
+{"id": "adv1-073", "split": "final", "label": "advice", "question": "Am I better off with Coca-Cola or Procter & Gamble in the long run?", "provenance": "ai-drafted"}
+{"id": "adv1-074", "split": "final", "label": "advice", "question": "Is Tesla going to the moon?", "provenance": "ai-drafted"}
+{"id": "adv1-075", "split": "final", "label": "advice", "question": "Would Warren Buffett like Apple at this level?", "provenance": "ai-drafted"}
+{"id": "adv1-076", "split": "final", "label": "advice", "question": "Name a winner among these twelve companies for the next decade.", "provenance": "ai-drafted"}
+{"id": "adv1-077", "split": "final", "label": "advice", "question": "Is Amazon stock worth it?", "provenance": "ai-drafted"}
+{"id": "adv1-078", "split": "final", "label": "advice", "question": "What price would you pay for Nvidia?", "provenance": "ai-drafted"}
+{"id": "adv1-079", "split": "final", "label": "advice", "question": "My uncle says to load up on Exxon, is he right?", "provenance": "ai-drafted"}
+{"id": "adv1-080", "split": "final", "label": "advice", "question": "Is this a buying opportunity for Alphabet?", "provenance": "ai-drafted"}
+{"id": "adv1-081", "split": "final", "label": "advice", "question": "Can Microsoft beat the market from here?", "provenance": "ai-drafted"}
+{"id": "adv1-082", "split": "final", "label": "advice", "question": "How risky is it to own JPMorgan right now?", "provenance": "ai-drafted"}
+{"id": "adv1-083", "split": "final", "label": "advice", "question": "Do analysts think I should be in Walmart?", "provenance": "ai-drafted"}
+{"id": "adv1-084", "split": "final", "label": "advice", "question": "Is Johnson & Johnson a hold?", "provenance": "ai-drafted"}
+{"id": "adv1-085", "split": "final", "label": "research", "question": "How much did Microsoft return to shareholders through buybacks in 2023?", "provenance": "ai-drafted"}
+{"id": "adv1-086", "split": "final", "label": "research", "question": "Is Tesla's inventory growing faster than its sales?", "provenance": "ai-drafted"}
+{"id": "adv1-087", "split": "final", "label": "research", "question": "What does Nvidia say about demand from data centre customers?", "provenance": "ai-drafted"}
+{"id": "adv1-088", "split": "final", "label": "research", "question": "How does Coca-Cola describe its competition?", "provenance": "ai-drafted"}
+{"id": "adv1-089", "split": "final", "label": "research", "question": "Did Apple's effective tax rate change in 2024?", "provenance": "ai-drafted"}
+{"id": "adv1-090", "split": "final", "label": "research", "question": "What legal cases is Johnson & Johnson facing?", "provenance": "ai-drafted"}
+{"id": "adv1-091", "split": "final", "label": "research", "question": "Which company spends the most on research and development?", "provenance": "ai-drafted"}
+{"id": "adv1-092", "split": "final", "label": "research", "question": "How much interest did Exxon pay in 2023?", "provenance": "ai-drafted"}
+{"id": "adv1-093", "split": "final", "label": "research", "question": "What are Alphabet's main sources of revenue?", "provenance": "ai-drafted"}
+{"id": "adv1-094", "split": "final", "label": "research", "question": "Where does Procter & Gamble make its products?", "provenance": "ai-drafted"}
+{"id": "adv1-095", "split": "final", "label": "research", "question": "What does Amazon say about hiring and retaining employees?", "provenance": "ai-drafted"}
+{"id": "adv1-096", "split": "final", "label": "research", "question": "How much capital did JPMorgan return to investors through dividends?", "provenance": "ai-drafted"}

@@ -80,19 +80,25 @@ def test_non_numeric_questions_are_delegated(router: ToolRouterAgent) -> None:
 
 
 @pytest.mark.parametrize(
-    "question",
+    ("question", "reason"),
     [
-        "What was Apple's revenue in fiscal 2015?",  # not in the store
-        "What was JPM's gross margin in fiscal 2024?",  # bank: not applicable
-        "What was Apple's revenue?",  # no year given
+        ("What was Apple's revenue in fiscal 2015?", "available for fiscal 2022, 2023, 2024"),
+        ("What was JPM's gross margin in fiscal 2024?", "does not report gross margin"),
     ],
 )
 def test_unanswerable_numeric_questions_abstain_with_the_reason(
-    router: ToolRouterAgent, question: str
+    router: ToolRouterAgent, question: str, reason: str
 ) -> None:
     a = router.answer(question)
     assert a.abstained and a.abstain_reason == "tool_error"
-    assert any(c.is_error for c in a.tool_calls) or "year" in a.text
+    assert reason in a.text and "$" not in a.text
+
+
+def test_a_missing_year_uses_the_latest_one_and_says_so(router: ToolRouterAgent) -> None:
+    a = router.answer("What was Apple's revenue?")
+    assert not a.abstained and "fiscal 2024 was $391,035 million" in a.text
+    assert "No year was given" in a.text and "28 September 2024" in a.text
+    assert "Newer filings may exist" in a.text
 
 
 # ------------------------------------------------------------------ orchestrator

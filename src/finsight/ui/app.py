@@ -6,7 +6,7 @@ import streamlit as st
 
 from finsight.ui.client import ApiClient, ApiError
 
-st.set_page_config(page_title="FinSight", page_icon="📊", layout="wide")
+st.set_page_config(page_title="FinSight", layout="wide")
 
 st.title("FinSight")
 st.caption(
@@ -31,9 +31,11 @@ st.markdown(
 **Pages**
 
 * **Ask** - questions with cited answers and a visible tool trace.
-* **Company Explorer** - reported financials and ratio time series.
-* **Compare** - peers side by side on any metric or ratio.
-* **Evaluation** - how well the system does, with confidence intervals.
+* **Company Explorer** - one company's figures, trends and filings.
+* **Compare** - up to four companies on one figure.
+* **Filing Search** - the text of the annual reports.
+* **Saved AI Answers** - one recorded run, re-graded, failures included.
+* **Evaluation** - how well the system does, and the limits of each number.
 
 *Not investment advice. Verify every figure against the cited source.*
 """

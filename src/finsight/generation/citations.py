@@ -127,6 +127,11 @@ def _trim(text: str) -> str:
     return flat if len(flat) <= _QUOTE_CHARS else flat[: _QUOTE_CHARS - 1].rstrip() + "…"
 
 
+def to_citations(context: Context) -> tuple[Citation, ...]:
+    """Every source of a run as a citation, for answers whose brackets are written by code."""
+    return tuple(_to_citation(s.id, s) for s in context.sources)
+
+
 def _to_citation(label: str, source: Source | FactSource) -> Citation:
     if isinstance(source, FactSource):
         return Citation(

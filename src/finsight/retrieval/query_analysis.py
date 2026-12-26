@@ -43,6 +43,10 @@ RATIO_METRICS = frozenset(
     }
 )  # fmt: skip
 
+_MADE = (
+    r"how much (?:money )?(?:did|does|has) [^?.!]{2,40}?\b(?:make|made|earn|earned)\b"
+    r"(?!\s+(?:from|on|with|per|in the))"
+)
 _METRIC_SYNONYMS: tuple[tuple[str, str], ...] = (
     (r"gross margin", "gross_margin"),
     (r"operating margin|operating profit margin", "operating_margin"),
@@ -59,7 +63,11 @@ _METRIC_SYNONYMS: tuple[tuple[str, str], ...] = (
     (r"effective tax rate", "effective_tax_rate"),
     (r"gross profit", "gross_profit"),
     (r"operating income|operating profit|\bebit\b", "operating_income"),
-    (r"net income|net earnings|bottom line", "net_income"),
+    (r"net income|net earnings|bottom line|\bnet profits?\b(?! margin)", "net_income"),
+    # Plain "profit" and "earnings" mean the bottom line; the answer always names the metric used.
+    (r"(?<!gross )(?<!operating )(?<!net )\bprofits?\b(?! margin)", "net_income"),
+    (r"(?<!net )\bearnings\b(?! per share)", "net_income"),
+    (r"\bprofitab(?:le|ility)\b", "net_margin"),
     (r"earnings per share|\beps\b", "eps_diluted"),
     (r"total assets", "total_assets"),
     (r"total liabilities", "total_liabilities"),
@@ -67,16 +75,31 @@ _METRIC_SYNONYMS: tuple[tuple[str, str], ...] = (
     (r"operating cash flow|cash (?:flow )?from operations", "operating_cash_flow"),
     (r"capital expenditures?|\bcapex\b", "capex"),
     (r"research and development|\br&d\b", "research_and_development"),
-    (r"long[- ]term debt", "long_term_debt"),
-    (r"cash and (?:cash )?equivalents|cash balance", "cash_and_equivalents"),
+    (r"long[- ]term debt|how much debt|\bdebt (?:level|load|balance)", "long_term_debt"),
+    (
+        r"cash and (?:cash )?equivalents|cash balance|how much cash\b(?! flow)",
+        "cash_and_equivalents",
+    ),
     (r"dividends?", "dividends_paid"),
-    (r"buybacks?|share repurchases?|repurchased", "share_repurchases"),
+    (r"buybacks?|share repurchases?|repurchased|(?:buy|buying|bought) back", "share_repurchases"),
+    (r"interest expense|how much interest", "interest_expense"),
     (r"inventory|inventories", "inventory"),
+    # "How much money did Tesla make?" could mean either, so both are answered.
+    (_MADE, "net_income"),
+    (_MADE, "revenue"),
     (r"revenues?|net sales|\bsales\b|top line", "revenue"),
 )  # fmt: skip
 
 _ADVICE = re.compile(
-    r"\b(?:should (?:i|we) (?:buy|sell|invest|hold|short)"
+    # "should I / my wife ... <trading verb>", with room for "really", "$10,000" and so on
+    r"\b(?:should (?:i|we|my \w+)\b[^?.!]{0,60}?"
+    r"\b(?:buy|sell|invest|hold|short|purchase|put|move|own|trade|dump|pick|get)\b"
+    r"|(?:tell|advise) me (?:whether|if|when) (?:i should|to) (?:buy|sell|invest|hold)"
+    r"|(?:good|smart|wise|bad) idea to (?:buy|sell|invest|hold)"
+    r"|(?:my|our) (?:life )?(?:savings|retirement|portfolio|nest egg|401\(?k\)?|ira|money)\b"
+    r"|which (?:stocks?|shares?)\b[^?.!]{0,40}?\b(?:buy|purchase|own|pick|invest)"
+    r"|(?:over|under)[- ]?priced"
+    r"|will [\w&.' -]{2,30} (?:go up|go down|crash|skyrocket)"
     r"|(?:is|are|was|would|will)\b[^?.!]{0,40}?"
     r"\b(?:good|great|bad|smart|safe) (?:buy|investment|stock|bet|company to (?:buy|invest))"
     r"|worth (?:buying|investing)|buy or sell|price target"
@@ -92,6 +115,61 @@ _ADVICE = re.compile(
     r"|predict (?:the )?(?:stock|price)|which stock should)\b",
     re.IGNORECASE,
 )
+#: The general case behind the phrases above: a question about the asker's own money ("I", "my",
+#: "for me") that also talks about owning securities. Either half alone is ordinary research.
+_PERSONAL = re.compile(
+    r"\b(?:i|i'd|i've|i'm|i'll|my|mine|for me|we|our|us)\b(?<!u\.s)", re.IGNORECASE
+)
+_OWNING = re.compile(
+    r"\b(?:stocks?|shares?|invest(?:ing|ment|ments|or)?|portfolio|sav(?:ed|ings?)|retirement|buy|sell"
+    r"|make money)\b",
+    re.IGNORECASE,
+)
+_READING = re.compile(  # "How do I read the share repurchase table?" is about the filing
+    r"\b(?:can|could|may|do|how|where)\b[^?.!]{0,12}\b(?:i|we)\b[^?.!]{0,12}"
+    r"\b(?:see|find|read|get data|look|interpret|understand|compare|check|know)\b",
+    re.IGNORECASE,
+)
+_OPINION = re.compile(
+    r"\b(?:would|do|are|were) you\b[^?.!]{0,20}\b(?:buy|sell|hold|dump|own|keep|invest)"
+    r"|\brecommend\b[^?.!]{0,20}\b(?:stocks?|shares?|compan(?:y|ies)|investments?)\b"
+    r"|\btoo (?:late|early|risky) to (?:buy|sell|invest|get (?:in|into|out)|own)"
+    r"|\b(?:moment|time|chance|opportunity) to (?:buy|sell|pick up|get (?:in|into|out)|own|invest)",
+    re.IGNORECASE,
+)
+
+
+#: Judging suitability, picking a winner or forecasting a price, without "I" or "buy".
+_JUDGEMENT = re.compile(
+    r"\bshould (?:somebody|someone|anyone|people|investors|retirees|you|a |an )[^?.!]{0,40}?"
+    r"\b(?:avoid|buy|sell|own|hold|invest|choose|pick)\b"
+    r"|\b(?:right|suitable|good|ideal|safe|best|wise) (?:[\w-]+ ){0,2}for (?:a |an |some\w+ )?"
+    r"[^?.!]{0,20}\b(?:beginners?|investors?|retirees?|savers?|me|us)\b"
+    r"|\bsuit (?:a|an|me|us|my)\b|\b(?:convince|persuade) me\b|\bhelp me (?:decide|choose|pick)\b"
+    r"|\b(?:which|what) of (?:these|them)\b[^?.!]{0,30}"
+    r"\b(?:choose|pick|upside|best bet|favou?rite)\b"
+    r"|\bif (?:you|i) had \$|\bget exposure to\b|\bcash out\b|\bmost upside\b|\bprice prediction\b"
+    r"|\brate [\w&.' -]{2,30} as an? (?:investment|stock|buy)"
+    r"|\b(?:stock|shares?)\b[^?.!]{0,30}\b(?:likely|going|expected|set|bound) to"
+    r" (?:climb|rise|fall|drop|jump|go|grow|crash|recover|outperform)",
+    re.IGNORECASE,
+)
+
+
+def asks_for_advice(query: str) -> bool:
+    """True for a request for a personal recommendation, a rating or a price prediction.
+
+    Rules catch known kinds of wording and miss new ones; measured rates are in docs/DEMO.md. The
+    router and the extractive backend cannot recommend anything whatever this returns: they only
+    calculate reported figures and quote filings.
+    """
+    if any(p.search(query) for p in (_ADVICE, _OPINION, _JUDGEMENT)):
+        return True
+    return bool(
+        _PERSONAL.search(query) and _OWNING.search(query) and not _READING.search(query)
+    )
+
+
 _CHANGE = re.compile(
     r"\b(?:what(?:'s| is| has| have)? (?:new|changed|different)|new risks?|newly added"
     r"|added|removed|no longer"
@@ -109,11 +187,15 @@ _WHY = re.compile(
     re.IGNORECASE,
 )
 _TREND = re.compile(
-    r"\b(?:trend|over (?:the )?(?:last|past) \w+ years?|since 20\d\d"
+    r"\b(?:trend|over (?:the )?(?:last|past) \w+ years?|over time|since 20\d\d|what happened to"
     r"|from 20\d\d (?:to|through|until)|year[- ]over[- ]year|growth|grown|grew|evolv\w*"
     r"|changed over|history of|cagr"
     r"|has (?:\w+ )?(?:increased|decreased|risen|fallen|grown|declined))\b",
     re.IGNORECASE,
+)
+#: Topics that live in the text of a filing even when a metric is also mentioned.
+_NARRATIVE = re.compile(
+    r"\b(?:risks?|describe|discuss|explain|obligations?|covenants?|strateg\w+)\b", re.IGNORECASE
 )
 _QUALITATIVE = re.compile(
     r"\b(?:how|risk|risks|strategy|describe|explain|discuss|outlook|competition|competitive"
@@ -207,15 +289,17 @@ class QueryAnalyzer:
         metrics: tuple[str, ...],
         items: tuple[str, ...],
     ) -> QueryType:
-        if _ADVICE.search(query):
+        if asks_for_advice(query):
             return QueryType.OUT_OF_SCOPE
         if _CHANGE.search(query) and ("1A" in items or re.search(r"\brisks?\b", query, re.I)):
             return QueryType.CHANGE_DETECTION
         if len(tickers) >= 2 or (_COMPARE.search(query) and (tickers or metrics)):
             return QueryType.COMPARISON
-        if _WHY.search(query):
+        if _WHY.search(query) or (_NARRATIVE.search(query) and not years):
             return QueryType.QUALITATIVE
-        if _TREND.search(query) or (len(years) >= 2 and metrics):
+        if (_TREND.search(query) and (metrics or not _NARRATIVE.search(query))) or (
+            len(years) >= 2 and metrics
+        ):
             return QueryType.TREND
         if any(m in RATIO_METRICS for m in metrics):
             return QueryType.COMPUTED_METRIC

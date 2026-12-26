@@ -95,6 +95,8 @@ def write_generation_run(
             fh.write(json.dumps({
                 "id": r.example.id, "type": r.example.type.value, "question": r.example.question,
                 "correct": r.correct, "error": r.error,
+                "grade": None if r.verdict is None else r.verdict.grade.value,
+                "grade_reason": None if r.verdict is None else r.verdict.reason,
                 "answer": None if r.answer is None else json.loads(r.answer.model_dump_json()),
             }) + "\n")  # fmt: skip
     (run_dir / "summary.md").write_text(

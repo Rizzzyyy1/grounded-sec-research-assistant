@@ -1,7 +1,7 @@
 """Agent tools: the only way numbers and passages reach an answer.
 
-* ``get_financial_metric`` / ``compute_ratio`` / ``compare_companies`` read the verified XBRL fact
-  store and the ratio library - the model never calculates.
+* ``get_financial_metric`` / ``compute_ratio`` / ``compute_growth`` / ``compare_companies`` read the
+  XBRL fact store and the calculation library - the model never calculates.
 * ``search_filings`` runs hybrid retrieval; every passage it returns is given a citation label
   (``S1``, ``S2`` ...) by a per-run :class:`SourceRegistry`, so the final answer can be validated
   with the same machinery as the single-shot pipeline.
@@ -34,6 +34,16 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from finsight.analytics.growth import (
+    ABSOLUTE_FORMULA,
+    CAGR_FORMULA,
+    GROWTH_FORMULA,
+    POINTS_FORMULA,
+    format_percent,
+    format_points,
+    measure_change,
+    percentage_points,
+)
 from finsight.analytics.peers import peer_table
 from finsight.analytics.ratios import RATIOS, RatioError, compute_ratio, format_value
 from finsight.analytics.risk_diff import diff_risk_factors
@@ -116,8 +126,8 @@ class ToolOutput:
 # --------------------------------------------------------------------------- helpers
 def money(value: float, unit: str = "USD") -> str:
     if unit == "USD/shares":
-        return f"${value:,.2f}"
-    return f"${value / 1e6:,.0f} million"
+        return f"-${-value:,.2f}" if value < 0 else f"${value:,.2f}"
+    return f"-${-value / 1e6:,.0f} million" if value < 0 else f"${value / 1e6:,.0f} million"
 
 
 def _ticker(ctx: AgentContext, raw: str) -> str:
@@ -403,6 +413,77 @@ def compare_companies(ctx: AgentContext, args: Mapping[str, Any]) -> ToolOutput:
     return ToolOutput(_dump(payload), tuple(r.formatted for r in results.values()))
 
 
+def available_years(ctx: AgentContext, ticker: str, name: str) -> list[int]:
+    """Fiscal years, oldest first, for which a metric or ratio has every annual input it needs.
+
+    Years before the universe's first covered year are left out: the store keeps two extra years
+    of history only so that averages and growth can be computed.
+    """
+    spec = RATIOS.get(name)
+    needs = {name: 0} if spec is None else dict.fromkeys(spec.inputs, 0)
+    prior = () if spec is None else spec.prior_inputs
+    with ctx.db_lock:
+        have = {
+            m: set(ctx.facts.get_metric(ticker, m)["fiscal_year"].astype(int))
+            for m in {*needs, *prior}
+        }
+    years = set.intersection(*(have[m] for m in needs))
+    years = {y for y in years if all(y - 1 in have[m] for m in prior)}
+    return sorted(y for y in years if y >= min(ctx.universe.fiscal_years))
+
+
+def compute_growth(ctx: AgentContext, args: Mapping[str, Any]) -> ToolOutput:
+    """Change in one metric or ratio between two fiscal years, calculated here and never by a model.
+
+    A dollar metric gets the absolute change, cumulative growth and, over two or more years, the
+    compound annual rate. A percentage ratio gets a change in percentage points instead: "margin
+    grew 12%" is ambiguous, "margin rose 5.0 percentage points" is not.
+    """
+    ticker, name = _ticker(ctx, str(args["ticker"])), str(args["metric"])
+    first, last = int(args["start_year"]), int(args["end_year"])
+    if first >= last:
+        raise ToolError("start_year must be before end_year")
+    start, end = _value_for(ctx, ticker, name, first), _value_for(ctx, ticker, name, last)
+    change = measure_change(start.value, end.value, last - first)
+    payload: dict[str, Any] = {
+        "ticker": ticker, "metric": name, "label": end.label,
+        "start": {"fiscal_year": first, "value": start.value, "formatted": start.formatted,
+                  "cite_as": start.cite_as},
+        "end": {"fiscal_year": last, "value": end.value, "formatted": end.formatted,
+                "cite_as": end.cite_as},
+        "years": last - first,
+        "note": "every figure here is already calculated and rounded: quote it, do not recompute it. "
+                "total_growth is cumulative over the whole period; annual_growth is the compound "
+                "annual rate. Never call one the other.",
+    }  # fmt: skip
+    kind = RATIOS[name].kind if name in RATIOS else "usd"
+    evidence = [start.formatted, end.formatted]
+    if kind == "usd":
+        unit = "USD" if name in RATIOS else CANONICAL_METRICS[name].unit
+        payload["absolute_change"] = money(change.absolute, unit)
+        payload["absolute_formula"] = ABSOLUTE_FORMULA
+        evidence += [money(change.absolute, unit), money(abs(change.absolute), unit)]
+        if change.relative is None:
+            payload["growth_unavailable"] = change.note
+        else:
+            payload["total_growth"] = format_percent(change.relative)
+            payload["growth_formula"] = GROWTH_FORMULA
+            evidence.append(format_percent(change.relative))
+        if change.annualised is not None:
+            payload["annual_growth"] = format_percent(change.annualised)
+            payload["annual_formula"] = CAGR_FORMULA
+            evidence.append(format_percent(change.annualised))
+    elif kind == "ratio":
+        points = format_points(percentage_points(start.value, end.value))
+        payload["change_in_points"], payload["points_formula"] = points, POINTS_FORMULA
+        evidence.append(points)
+    else:
+        payload["absolute_change"] = f"{change.absolute:+.2f}"
+        payload["absolute_formula"] = ABSOLUTE_FORMULA
+        evidence.append(payload["absolute_change"])
+    return ToolOutput(_dump(payload), tuple(evidence))
+
+
 def search_filings(ctx: AgentContext, args: Mapping[str, Any]) -> ToolOutput:
     query = str(args["query"])
     tickers = tuple(_ticker(ctx, str(t)) for t in _as_list(args.get("tickers")))
@@ -531,6 +612,22 @@ TOOLS: tuple[ToolSpec, ...] = (
         compute_ratio_tool,
     ),
     ToolSpec(
+        "compute_growth",
+        "How much a metric or ratio changed between two fiscal years: total growth, compound annual "
+        "growth and the absolute change, or percentage points for a margin. Use this for every growth "
+        "question - never work a percentage out yourself.",
+        _schema(
+            {
+                "ticker": _TICKER,
+                "metric": {"type": "string", "enum": sorted({*CANONICAL_METRICS, *RATIOS})},
+                "start_year": _YEAR,
+                "end_year": _YEAR,
+            },
+            ["ticker", "metric", "start_year", "end_year"],
+        ),
+        compute_growth,
+    ),
+    ToolSpec(
         "compare_companies",
         "Rank several companies on one metric or ratio for a fiscal year (best first), with percentiles.",
         _schema(
@@ -589,5 +686,7 @@ def dispatch(ctx: AgentContext, name: str, args: Mapping[str, Any]) -> ToolOutpu
         return spec.handler(ctx, args)
     except KeyError as exc:
         raise ToolError(f"missing required argument {exc}") from exc
+    except RatioError as exc:
+        raise ToolError(str(exc)) from exc
     except (ValueError, TypeError) as exc:
         raise ToolError(f"invalid arguments: {exc}") from exc
