@@ -1,28 +1,39 @@
 # Public demo
 
-A free, no-secrets deployment for Streamlit Community Cloud. Rationale: [ADR-0013](adr/0013-self-contained-public-demo.md).
+One Streamlit process with no API key and no running cost. Rationale: [ADR-0013](adr/0013-self-contained-public-demo.md).
 
-| Part | In the demo |
+| Label in the app | What it is |
 |---|---|
-| Figures, ratios, comparisons | Live: the same XBRL tool router and API as `finsight serve` |
-| Text questions | Live, but BM25 only and extractive (quotes passages; no LLM) |
-| LLM agent answers | **Saved** from one recorded `llama3.2:3b` run, all questions, failures included |
+| LIVE FINANCIAL CALCULATIONS | Figures, ratios, growth and comparisons from SEC data, worked out by tested code |
+| LIVE KEYWORD DOCUMENT SEARCH | Sentences quoted from 60 annual reports by BM25 search; no AI model |
+| RECORDED AI RESPONSES | All 49 answers of one `llama3.2:3b` run, re-graded, failures included |
 
-The published retrieval and accuracy results were measured on the hybrid configuration, not on this
-demo configuration.
+The search is weaker than the full system: recall@8 is 0.897 on dev questions and 0.533 on test
+companies, against 0.897 and 0.567 for hybrid search ([summary](../reports/evaluation_summary.md)).
 
-## Build and run locally
+## Check everything on a Mac, in one command
 
 ```bash
-python scripts/build_demo_bundle.py     # writes demo_data/ (needs the ingested data and indexes)
+bash scripts/verify_demo_mac.sh
+```
+
+It uses its own Python environment (`.venv-demo`), only reads your existing data, runs every check,
+opens the demo and writes logs to `demo_check/`.
+
+## Build and run by hand
+
+```bash
+python scripts/build_demo_bundle.py     # writes demo_data/ (needs the ingested data, indexes and run)
 pip install -r requirements.txt
 streamlit run streamlit_app.py
 ```
 
-The bundle holds public SEC data only. The script rebuilds the fact database without the local file
-paths recorded during ingestion, and stops if it finds one anywhere in the output.
+`demo_data/` holds public SEC data only. The builder rebuilds the fact database without the local file
+paths recorded during ingestion, writes `manifest.json` with row counts and checksums, and stops if a
+local path, personal email address or key is left in any file.
 
 ## Deploy
 
-On <https://share.streamlit.io>, create an app from this repository with main file
-`streamlit_app.py` and Python 3.12. No secrets are needed, and none should be added.
+On <https://share.streamlit.io>, create an app from this repository with main file `streamlit_app.py`
+and Python 3.12. No secrets are needed, and none should be added. To take it down, delete the app
+there. To undo a release, revert the merge commit; the app redeploys from the branch.

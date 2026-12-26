@@ -44,6 +44,16 @@ come from the same XBRL store used by the tools; they are *not* independently hu
 > `gold_v2_draft` wording and source labels. The draft was revised on 2026-09-23; these figures
 > are not scores for the revised file. See the [decision log](docs/BENCHMARK_REVIEW_DECISIONS.md).
 
+> **Stricter grading (2026-12-26):** the accuracy tables below use the original rule, which allowed
+> a 3% relative error on growth rates. Under a rule that requires the figure to be right at the
+> precision shown, the local agent's test run is **26 of 34 (0.765)**, not 29 of 34 (0.853); the
+> router's 32 of 34 is unchanged. [Every changed grade](reports/grading_comparison.md) ·
+> [plain-language summary with definitions](reports/evaluation_summary.md).
+>
+> **"Held-out" below** means companies not used for tuning. Failures on them were later read and the
+> set was reused, so none of these scores is an independent test
+> ([record](docs/DATASET_INTEGRITY.md)).
+
 <!-- RESULTS:START -->
 ### End-to-end accuracy on `gold_v1` (rule-based: numbers, names, abstention)
 
@@ -238,8 +248,10 @@ saturates, not what a production deployment would sustain. Scaling paths are in
    order, it is opt-in (`hybrid_rerank` preset). With n = 29 dev questions this is a cost argument, not a
    significance claim.
 4. **Retrieval generalises worse than the dev number suggests.** Recall@8 is 0.90 on dev but **0.57 on the
-   held-out test companies** (n = 15, wide interval). Error analysis: all 9 misses are "right filing,
-   wrong section" — JPMorgan files its real MD&A under Item 15, and generic questions ("describe the
+   held-out test companies** (n = 15, wide interval). That is mean recall, 8.5 of 15: nine questions found
+   a gold section (one of them only half of a two-section label) and six found none. BM25 alone, which
+   the public demo uses, scores 0.90 on dev and 0.53 on test. Error analysis: all 9 misses across both
+   splits (3 dev, 6 test) are "right filing, wrong section" — JPMorgan files its real MD&A under Item 15, and generic questions ("describe the
    business") legitimately match MD&A text. Metadata filters are worth +0.20 recall on test. I did **not**
    tune to fix these (see [error analysis](docs/ERROR_ANALYSIS.md)); note that test failures were inspected,
    so that split is no longer a clean holdout.
@@ -329,6 +341,8 @@ container's published host port is the one to use. The default is
 Another project may own the defaults; a response on port 8501 or 8000 alone does not
 verify that FinSight is running. The FinSight readiness response includes
 `index_chunks` and `llm_provider`.
+
+**Public demo** (one process, no API key, no cost): see [docs/DEMO.md](docs/DEMO.md).
 
 ## Status
 

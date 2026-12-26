@@ -19,3 +19,4 @@ Superseded by ADR-x*. Decisions are revisited when evaluation produces contrary 
 | [0011](0011-local-free-llm-provider.md) | A local, zero-cost LLM provider (Ollama) alongside Claude | Accepted |
 | [0012](0012-explicit-provider-selection-at-serve-time.md) | Explicit, serve-time LLM provider selection for the API and UI | Accepted |
 | [0013](0013-self-contained-public-demo.md) | A self-contained public demo without an LLM | Accepted |
+| [0014](0014-strict-grading-and-deterministic-growth.md) | Grade at the stated precision, and calculate growth in code | Accepted |

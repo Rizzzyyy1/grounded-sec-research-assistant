@@ -10,13 +10,15 @@ offers one small process. A live LLM would also need a paid key that any visitor
    so the UI is still only an HTTP client.
 2. `api/demo.py` builds `Services` with BM25-only retrieval and never configures an LLM, even if
    credentials exist in the environment.
-3. LLM answers are shown from one recorded run, complete and labelled as saved.
+3. LLM answers are shown from one recorded run, complete, labelled as recorded, with the original
+   and the stricter grade (ADR-0014).
 4. `demo_data/` is committed. It is the one exception to "data is never committed", because the host
    deploys straight from the repository.
 
 ## Alternatives considered
-* *Hybrid retrieval in the demo* - needs the embedding model in memory; on the dev split BM25 alone
-  had the same recall@8 as hybrid (0.897, n=29), though not the same ranking quality.
+* *Hybrid retrieval in the demo* - needs the embedding model in memory. BM25 alone matches hybrid
+  recall@8 on dev (0.897, n=29) and is close on the test companies, where both are weak (0.533 against
+  0.567, n=15). Hybrid would not make text answers good enough to stop labelling them.
 * *A few hand-picked LLM answers* - would misrepresent the agent's accuracy.
 
 ## Consequences

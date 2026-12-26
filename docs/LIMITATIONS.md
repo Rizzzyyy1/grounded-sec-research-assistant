@@ -51,6 +51,13 @@ investment advice**. The author is not a registered investment adviser.
 
 * **Retrieval generalises less well than the dev number:** recall@8 0.90 (dev, n=29) vs **0.57 (held-out
   test companies, n=15, CI [0.33, 0.80])**. All misses are right-filing / wrong-Item.
+* **The public demo searches by keyword only:** recall@8 0.90 on dev but **0.53 (8 of 15) on the test
+  companies**. It quotes passages that share words with the question and cannot tell whether they answer it.
+* **Advice wording is open-ended:** the wording rules caught 1 of 12 new advice phrasings on first try.
+  A topic check stops most of the rest; "What price would you pay for Nvidia?" still gets an answer (a
+  reported figure, never a recommendation).
+* **Question matching is rule-based:** metrics it has no name for, segments and products have no
+  structured figure. The router quotes the filing or says so; it does not estimate.
 * **Filing layout varies:** JPMorgan places its MD&A and financial statements under Item 15 (87% of its
   text); Item-based filters therefore under-serve bank-style filings.
 * **Over-answering:** the extractive baseline and the router's text fallback answer "current share price

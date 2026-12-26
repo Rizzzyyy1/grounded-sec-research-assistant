@@ -98,7 +98,7 @@ programmatically, not written or verified by a human:
 
 | Family | Count | How the answer is known | Verification |
 |---|---|---|---|
-| Numeric, ratio, trend, comparison | 85 | Computed from the XBRL fact store | Correct **by construction**; the fact store itself is checked against 14 figures published in the 10-Ks (`tests/integration/test_published_figures.py`) |
+| Numeric, ratio, trend, comparison | 78 | Computed from the XBRL fact store | Correct **by construction**; the fact store itself is checked against 14 figures published in the 10-Ks (`tests/integration/test_published_figures.py`) |
 | Retrieval (qualitative, fact, change) | 44 | Gold *section* = the (company, year, Item) the question names | Template-derived; the gold Item is guaranteed to exist in the corpus |
 | Adversarial (advice, unanswerable, injection) | 25 | Correct behaviour is known (abstain / ignore the injection) | By construction |
 
@@ -109,6 +109,27 @@ templated questions are cleaner than real ones, so scores here are an upper boun
 performance (measured: see §2.2). Splits hold out four whole companies (`test` = MSFT, JPM, WMT, JNJ), so a system
 cannot be tuned on a company and then "validated" on the same company. Provenance is recorded on
 every record.
+
+### 2.1a Two grading rules
+
+Published accuracy used rule v1: a figure is correct within a relative tolerance (0.1% reported, 2%
+ratios, 3% growth). That accepted "32.6%" for growth of 32.94%. Rule v2 (`evaluation/grading.py`)
+keeps v1 as an outer limit and also requires the figure to equal the expected value at the precision
+shown, with the right unit and sign. New runs use v2 and record it in their manifest. v1 stays in the
+code because the published tables were produced with it; scores under different rules are not
+comparable. The recorded agent test run goes from 29 to 26 of 34
+([every change](../reports/grading_comparison.md)). Labels are *correct*, *incorrect*, *partially
+correct* (a comparison that names the right company with a wrong figure), *unverified* (the reference
+could not be recomputed) and *not evaluated* (no reference exists).
+
+### 2.1b `advice_guardrail_v1`: 96 questions about giving advice
+
+48 requests for advice and 48 research questions in four batches, drafted by an AI model. Batches 2 to
+4 were each written before the rules had seen them. First-try recognition was 5, 1 and 1 of 12, with no
+research question refused. The rules were then adjusted to batches 2 and 3, so only batch 4 still
+shows how the wording rules do on new phrasing, and that is poorly. The router therefore also refuses
+questions that name no annual-report topic; with that, 47 of 48 advice questions get no answer. All
+of these questions are now in-sample.
 
 ### 2.2 `gold_v2_draft`: a natural-phrasing probe (not a gold set)
 

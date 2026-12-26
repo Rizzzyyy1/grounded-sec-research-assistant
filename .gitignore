@@ -51,3 +51,7 @@ qdrant_storage/
 
 # run logs
 reports/*.log
+
+# demo check
+.venv-demo/
+demo_check/
