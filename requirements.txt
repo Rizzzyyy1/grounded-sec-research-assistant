@@ -1,0 +1,6 @@
+# Streamlit Community Cloud only (see docs/DEMO.md); everything else installs from pyproject.toml.
+# No embedding model, vector store or LLM client: the public demo uses none of them.
+-e .[data,api,ui]
+numpy>=1.26
+bm25s>=0.2
+streamlit>=1.46,<1.50

@@ -6,6 +6,8 @@ from pathlib import Path
 
 import streamlit as st
 
+from finsight.ui.components.text import plain_dollars
+
 st.set_page_config(page_title="Evaluation - FinSight", page_icon="📊", layout="wide")
 st.title("Evaluation")
 st.caption(
@@ -15,6 +17,11 @@ st.caption(
 REPORTS = Path("reports")
 ablations = sorted(REPORTS.glob("ablation*.md"))
 runs = sorted((REPORTS / "runs").glob("*/summary.md"), reverse=True)
+
+results = REPORTS / "RESULTS.md"
+if results.is_file():
+    with st.expander("Published results, including held-out companies", expanded=True):
+        st.markdown(plain_dollars(results.read_text(encoding="utf-8")))
 
 st.subheader("Retrieval ablations")
 if ablations:

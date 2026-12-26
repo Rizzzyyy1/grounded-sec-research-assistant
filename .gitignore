@@ -45,6 +45,7 @@ reports/runs/*
 
 # --- local vector store / duckdb
 *.duckdb
+!demo_data/facts.duckdb
 *.duckdb.wal
 qdrant_storage/
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -152,3 +153,43 @@ def test_evaluation_page_handles_no_reports_yet(
     monkeypatch.chdir(tmp_path)  # no reports/ directory here
     at = run("pages/4_Evaluation.py")
     assert not at.exception and len(at.info) == 2
+
+
+def test_ask_page_offers_agent_mode_only_when_an_llm_is_available() -> None:
+    assert "agent" not in run("pages/1_Ask.py").sidebar.selectbox[0].options
+
+
+def test_dollar_amounts_are_not_rendered_as_formulas() -> None:
+    at = run("pages/1_Ask.py")
+    at.text_area[0].set_value("What was Apple's revenue in fiscal 2024?").run()
+    at.button[0].click().run()
+    assert any("\\$391,035 million" in m.value for m in at.markdown)
+
+
+def test_demo_home_says_what_is_live_and_what_is_saved() -> None:
+    at = run("demo_home.py")
+    assert not at.exception
+    assert [m.value for m in at.metric] == ["12", "23,221"]
+    assert any("**Saved:**" in m.value for m in at.markdown)
+
+
+def test_saved_answers_page_shows_failures_and_computes_the_score(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert len(run("pages/5_Saved_AI_Answers.py").info) == 1  # no bundle yet
+
+    base = {"text": "From $1 to $2.", "warnings": [], "citations": []}
+    answers = [
+        {**base, "question": "right", "correct": True},
+        {**base, "question": "wrong", "correct": False},
+        {**base, "question": "open", "correct": None},
+    ]
+    (tmp_path / "demo_data").mkdir()
+    (tmp_path / "demo_data" / "saved_answers.json").write_text(
+        json.dumps({"run": "r1", "model": "m1", "answers": answers})
+    )
+    at = run("pages/5_Saved_AI_Answers.py")
+    assert not at.exception
+    assert any("**1 of 2 correct**" in m.value for m in at.markdown)
+    assert [e.label.split(" - ")[1] for e in at.expander] == ["right", "wrong", "open"]

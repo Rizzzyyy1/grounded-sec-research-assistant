@@ -6,6 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from finsight.ui.client import ApiClient, ApiError
+from finsight.ui.components.text import plain_dollars
 
 st.set_page_config(page_title="Ask - FinSight", page_icon="📊", layout="wide")
 st.title("Ask")
@@ -19,11 +20,13 @@ EXAMPLES = [
     "Should I buy Tesla stock?",
 ]
 try:
-    llm_provider = ApiClient().ready().get("llm_provider", "unknown")
+    ready = ApiClient().ready()
+    llm_provider = ready.get("llm_provider", "unknown")
+    llm_available = ready.get("llm_credentials", True)
 except ApiError:
-    llm_provider = "unknown (API unreachable)"
+    llm_provider, llm_available = "unknown (API unreachable)", True
 mode = st.sidebar.selectbox(
-    "Mode", ["auto", "router", "rag", "agent"],
+    "Mode", ["auto", "router", "rag", *(["agent"] if llm_available else [])],
     help="'agent' and 'auto' use whichever LLM `finsight serve` was started with.",
 )  # fmt: skip
 st.sidebar.caption(f"Agent/auto LLM: **{llm_provider}**")
@@ -43,9 +46,9 @@ if st.button("Ask", type="primary", disabled=len(question.strip()) < 3):
     answer = result["answer"]
     if answer["abstained"]:
         st.warning(f"Declined / no evidence ({answer['abstain_reason']})")
-    st.markdown(answer["text"])
+    st.markdown(plain_dollars(answer["text"]))
     for w in answer["warnings"]:
-        st.warning(w)
+        st.warning(plain_dollars(w))
 
     c1, c2, c3 = st.columns(3)
     c1.metric("Latency", f"{answer['latency_ms']:.0f} ms")
@@ -68,7 +71,7 @@ if st.button("Ask", type="primary", disabled=len(question.strip()) < 3):
                     f"- Item {c['item']}"
                 )
             with st.expander(header):
-                st.write(c["quote"])
+                st.write(plain_dollars(c["quote"]))
                 st.markdown(f"[Open the filing]({c['url']})")
     if answer["tool_calls"]:
         st.subheader("Tool trace")
