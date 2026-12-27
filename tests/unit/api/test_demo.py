@@ -14,6 +14,7 @@ import pytest
 
 from finsight.agent.tools import AgentContext
 from finsight.api.demo import DEMO_LLM_PROVIDER, build_demo_services, start_demo
+from finsight.config.universe import Universe
 from finsight.core.exceptions import ConfigError
 from finsight.core.schemas import Answer, FilingRef, FiscalPeriod, FormType
 from finsight.evaluation.grading import Grade, Verdict
@@ -44,6 +45,13 @@ def _source_facts(ctx: AgentContext, path: Path) -> None:
     with FactStore(path) as store:
         store._con.register("rows", rows)
         store._con.execute("INSERT INTO facts SELECT * FROM rows")
+        store._con.execute(
+            "INSERT INTO fact_versions SELECT ticker, metric, tag, unit, start_date, end_date, value, "
+            "form, filed, accession FROM rows WHERE NOT derived"
+        )
+        for c in ctx.universe.companies:
+            store.upsert_company(c.ticker, cik="0000000001", name=c.name, sector=c.sector,
+                                 fiscal_year_end=c.fiscal_year_end)  # fmt: skip
         for f in ctx.facts.filings().itertuples():
             ref = FilingRef(
                 cik=f.cik, ticker=f.ticker, company=f.company, form=FormType(f.form),
@@ -52,6 +60,11 @@ def _source_facts(ctx: AgentContext, path: Path) -> None:
                 fiscal_period=FiscalPeriod(f.fiscal_period), primary_doc=f.primary_doc, url=f.url,
             )  # fmt: skip
             store.upsert_filing(ref, local_path=LOCAL_PATH)
+
+
+def _with_facts(ctx: AgentContext) -> Universe:
+    companies = tuple(c for c in ctx.universe.companies if c.ticker in ctx.facts.tickers())
+    return ctx.universe.model_copy(update={"companies": companies})
 
 
 @pytest.fixture
@@ -69,7 +82,9 @@ def demo_root(
     index.build(chunks)
     index.save(bundle / "bm25")
     _source_facts(ctx, tmp_path / "source.duckdb")
-    bundle_script.export_facts(tmp_path / "source.duckdb", bundle / "facts.duckdb")
+    bundle_script.export_facts(
+        tmp_path / "source.duckdb", bundle / "facts.duckdb", _with_facts(ctx)
+    )
     return root
 
 
@@ -83,6 +98,26 @@ def test_exported_facts_keep_the_data_but_not_local_paths(
         assert (out.count("facts"), out.count("filings")) == expected
         assert out.filings()["local_path"].isna().all()
     bundle_script.assert_nothing_private(demo_root / "demo_data")
+
+
+def test_a_wrong_stored_fact_is_corrected_from_the_reported_values(
+    ctx: AgentContext, tmp_path: Path, bundle_script: ModuleType
+) -> None:
+    """The working database may have been written by an older loader; the bundle must not copy it."""
+    _source_facts(ctx, tmp_path / "s.duckdb")
+    with FactStore(tmp_path / "s.duckdb") as store:
+        store._con.execute("UPDATE facts SET value = 1 WHERE ticker = 'AAPL'")
+    universe = _with_facts(ctx)
+    bundle_script.export_facts(tmp_path / "s.duckdb", tmp_path / "out.duckdb", universe)
+    with FactStore(tmp_path / "out.duckdb") as out:
+        fact = out.get_fact("AAPL", "revenue", 2024)
+    assert fact is not None and fact.value == 391_035e6
+
+
+def test_two_builds_have_the_same_content(demo_root: Path, bundle_script: ModuleType) -> None:
+    first = bundle_script.content_hashes(demo_root / "demo_data")
+    assert set(first) == {"facts", "companies", "filings", "passages"}
+    assert bundle_script.content_hashes(demo_root / "demo_data") == first
 
 
 def test_a_local_path_anywhere_stops_the_build(tmp_path: Path, bundle_script: ModuleType) -> None:

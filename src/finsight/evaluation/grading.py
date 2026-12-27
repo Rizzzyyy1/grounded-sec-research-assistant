@@ -105,7 +105,9 @@ def stated_figures(text: str) -> list[tuple[Stated, str]]:
     return out
 
 
-def _target(figure: Stated, expected: NumericExpectation) -> float | None:
+def _target(  # noqa: PLR0911 - one early return per unit rule
+    figure: Stated, expected: NumericExpectation
+) -> float | None:
     """The expected value in the unit the figure is written in, or None when the units disagree."""
     if expected.unit == "ratio":
         if figure.unit == "percent":

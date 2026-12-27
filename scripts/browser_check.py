@@ -1,0 +1,213 @@
+"""Open the running demo in Google Chrome, use it as a visitor would, and save screenshots.
+
+    python scripts/browser_check.py http://localhost:8599 --out demo_check/screens
+
+Needs ``pip install playwright`` and an installed Google Chrome (or ``playwright install chromium``).
+Every page is checked for Python errors, missing content, sideways scrolling and browser errors.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from playwright.sync_api import Error, Page, sync_playwright
+
+WAIT = 60_000
+PAGES = {
+    "Research assistant": "FinSight",
+    "Company overview": "Company overview",
+    "Company comparison": "Company comparison",
+    "SEC filing search": "SEC filing search",
+    "Recorded AI answers": "Recorded AI answers",
+    "Evaluation and methodology": "Evaluation and methodology",
+}
+ERRORS = "[data-testid=stException], [data-testid=stAlertContentError]"
+
+
+class Browser:
+    def __init__(self, page: Page, out: Path) -> None:
+        self.page, self.out = page, out
+        self.results: list[dict[str, object]] = []
+
+    def settle(self) -> None:
+        """Wait until Streamlit has finished running the page."""
+        self.page.wait_for_selector("[data-testid=stAppViewContainer]", timeout=WAIT)
+        self.page.wait_for_timeout(700)
+        running = "[data-testid=stStatusWidget], [data-testid=stSpinner]"
+        self.page.wait_for_function(f"() => !document.querySelector('{running}')", timeout=WAIT)
+        self.page.wait_for_timeout(500)
+
+    def healthy(self) -> None:
+        self.settle()
+        problems = self.page.locator(ERRORS)
+        if problems.count():
+            raise AssertionError(f"error on the page: {problems.first.inner_text()[:300]}")
+        if "Traceback" in self.page.inner_text("body"):
+            raise AssertionError("a Python traceback is visible")
+        if self.page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 2"):
+            raise AssertionError("the page scrolls sideways")
+
+    def check(self, name: str, run: Callable[[], object], shot: str | None = None) -> None:
+        started = time.perf_counter()
+        try:
+            run()
+            self.healthy()
+            ok, detail = True, ""
+        except (AssertionError, Error) as exc:
+            ok, detail = False, str(exc).splitlines()[0][:300]
+        if shot:
+            self.page.screenshot(path=str(self.out / f"{shot}.png"))
+        seconds = round(time.perf_counter() - started, 1)
+        self.results.append({"check": name, "ok": ok, "seconds": seconds, "detail": detail})
+        print(f"{'PASS' if ok else 'FAIL'}  {name}  ({seconds} s)  {detail}")
+
+    def see(self, text: str) -> None:
+        self.page.get_by_text(text).first.wait_for(state="visible", timeout=WAIT)
+
+    def go(self, title: str) -> None:
+        links = self.page.locator("[data-testid=stSidebarNavLink]")
+        links.filter(has_text=title).first.click()
+        heading = self.page.get_by_role("heading", name=PAGES[title], exact=True)
+        heading.first.wait_for(state="visible", timeout=WAIT)
+
+    def ask(self, question: str) -> None:
+        box = self.page.get_by_label("Your question")
+        box.fill(question)
+        self.page.get_by_role("button", name="Ask", exact=True).click()
+
+
+def use_the_app(b: Browser, url: str) -> None:
+    page = b.page
+    b.check("the app opens", lambda: (page.goto(url), b.see("Try an example")), "01_home")
+    example = "How much did Microsoft's revenue grow from 2023 to 2025?"
+
+    def click_example() -> None:
+        page.get_by_role("button", name=example).click()
+        b.see("32.9%")
+        b.see("SEC sources")
+
+    b.check("an example question is answered with sources", click_example, "02_answer")
+
+    def refuse() -> None:
+        b.ask("Should I put my savings in Tesla?")
+        b.see("can't give investment advice")
+
+    b.check("investment advice is declined", refuse, "03_advice")
+
+    def quoted() -> None:
+        b.ask("What legal proceedings did Johnson & Johnson report in 2024?")
+        b.see("LIVE KEYWORD DOCUMENT SEARCH")
+        b.see("They may not answer it")
+
+    b.check("a text answer is labelled as keyword search", quoted, "04_text_answer")
+
+    def too_short() -> None:
+        b.ask("ab")
+        b.see("Type a question first")
+
+    b.check("a too-short question gets a hint", too_short)
+
+    def long_question() -> None:
+        b.ask("What was Apple's revenue in 2024? " + "Please be precise. " * 20)  # the box takes 500 characters
+        b.see("391,035")
+
+    b.check("a very long question still works", long_question, "05_long_question")
+
+    def charts(count: int) -> None:
+        page.locator(".js-plotly-plot .plot").nth(count - 1).wait_for(state="visible", timeout=WAIT)
+
+    b.check("company overview draws two charts",
+            lambda: (b.go("Company overview"), charts(2)), "06_overview")  # fmt: skip
+
+    def pick_jnj() -> None:
+        page.locator("[data-testid=stSelectbox]").first.locator("input").click()
+        page.keyboard.type("Johnson")
+        page.keyboard.press("Enter")
+        b.see("Health Care")
+        charts(2)
+
+    b.check("another company can be chosen", pick_jnj, "07_overview_jnj")
+    b.check("company comparison draws a chart",
+            lambda: (b.go("Company comparison"), charts(1)), "08_compare")  # fmt: skip
+
+    def hover() -> None:
+        box = page.locator(".js-plotly-plot .plot").first.bounding_box()
+        if box is None:
+            raise AssertionError("no chart area")
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        page.locator(".hoverlayer .legend, .hoverlayer .hovertext").first.wait_for(timeout=5000)
+
+    b.check("charts show values on hover", hover)
+
+    def search() -> None:
+        b.go("SEC filing search")
+        page.get_by_label("Words to look for").fill("export controls")
+        page.get_by_role("button", name="Search", exact=True).click()
+        b.see("closest passages")
+
+    b.check("filing search finds passages", search, "09_search")
+
+    def nothing() -> None:
+        page.get_by_label("Words to look for").fill("zzqx wvvk")
+        page.get_by_role("button", name="Search", exact=True).click()
+        b.see("No passages contain those words")
+
+    b.check("a search with no matches says so", nothing)
+
+    def recorded() -> None:
+        b.go("Recorded AI answers")
+        b.see("Nothing on this page is generated live")
+        page.locator("[data-testid=stRadio] label").filter(has_text="Incorrect").first.click()
+        b.see("Incorrect: ")
+
+    b.check("recorded answers are labelled", recorded, "10_recorded")
+    b.check("the evaluation page opens",
+            lambda: (b.go("Evaluation and methodology"), b.see("What 0.567 means")), "11_evaluation")  # fmt: skip
+
+
+def narrow_screen(b: Browser, url: str) -> None:
+    """Every page at phone width, by address because the menu is folded away."""
+    links = b.page.locator("[data-testid=stSidebarNavLink]")
+    addresses = [str(a.get_attribute("href")) for a in links.all()]
+    if len(addresses) != len(PAGES):
+        raise AssertionError(f"{len(addresses)} pages in the menu")
+    b.page.set_viewport_size({"width": 390, "height": 844})
+    for i, address in enumerate(addresses, start=1):
+        target = address if address.startswith("http") else url.rstrip("/") + "/" + address.lstrip("/")
+        name = target.rstrip("/").rsplit("/", 1)[-1] or "home"
+        b.check(f"phone width: {name}", lambda t=target: b.page.goto(t), f"phone_{i}")  # type: ignore[misc]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("url")
+    parser.add_argument("--out", type=Path, default=Path("demo_check/screens"))
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    noise: list[str] = []
+    with sync_playwright() as p:
+        try:
+            chrome = p.chromium.launch(channel="chrome")
+        except Error:
+            chrome = p.chromium.launch()
+        page = chrome.new_page(viewport={"width": 1280, "height": 1700})
+        page.on("console", lambda m: noise.append(m.text[:300]) if m.type == "error" else None)
+        page.on("pageerror", lambda e: noise.append(str(e)[:300]))
+        b = Browser(page, args.out)
+        use_the_app(b, args.url)
+        narrow_screen(b, args.url)
+        chrome.close()
+    failed = [r["check"] for r in b.results if not r["ok"]]
+    report = {"passed": len(b.results) - len(failed), "failed": failed, "checks": b.results,
+              "browser_console_errors": sorted(set(noise))}  # fmt: skip
+    (args.out.parent / "browser.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

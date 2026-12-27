@@ -47,6 +47,12 @@ class CompanySpec(BaseModel):
         ),
     )
 
+    caution: str | None = Field(
+        default=None,
+        description="What a reader must know before using net income in caution_years.",
+    )
+    caution_years: tuple[int, ...] = ()
+
     @property
     def all_names(self) -> tuple[str, ...]:
         return (self.ticker, self.name, *self.aliases)

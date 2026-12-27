@@ -122,7 +122,8 @@ _PERSONAL = re.compile(
     r"\b(?:i|i'd|i've|i'm|i'll|my|mine|for me|we|our|us)\b(?<!u\.s)", re.IGNORECASE
 )
 _OWNING = re.compile(
-    r"\b(?:stocks?|shares?|invest(?:ing|ment|ments|or)?|portfolio|sav(?:ed|ings?)|retirement|buy|sell"
+    r"\b(?:stocks?|shares?|invest(?:ing|ment|ments|or)?|portfolio|sav(?:ed|ings?)|retirement"
+    r"|buy|sell"
     r"|make money)\b",
     re.IGNORECASE,
 )
@@ -165,7 +166,8 @@ _WRAPPER = re.compile(
     r"|\b(?:tell|show|give|walk|remind|find|help) (?:me|us)\b(?: (?:through|understand|see|find))?"
     r"|\b(?:can|could|may|do|how|where)\b[^?.!]{0,12}\b(?:i|we)\b[^?.!]{0,12}"
     r"\b(?:see|find|read|look|interpret|understand|compare|check|know)\b"
-    r"|\b(?:i|we)(?:'d| would|'m| am|'re| are)?(?: just)? (?:like|want|need|try|trying|hoping|curious"
+    r"|\b(?:i|we)(?:'d| would|'m| am|'re| are)?(?: just)? (?:like|want|need|try|trying|hoping"
+    r"|curious"
     r"|looking|wondering)\s*(?:to (?:know|see|understand|learn|compare|find|check|read|figure out)"
     r"|(?:about|for|what|how|whether)\b|(?=(?:the|some)\b|[\w&]+'s?\b))"
     r"|\bfor (?:my|our|a) (?:\w+ )?(?:class|course|report|paper|thesis|homework|assignment|project"
@@ -174,7 +176,8 @@ _WRAPPER = re.compile(
 )
 #: The asker or the assistant as a party to a decision.
 _PARTY = re.compile(
-    r"(?<![\w.])(?:i|i'd|i've|i'm|i'll|my|mine|me|we|we'd|we're|our|ours|us|you|you'd|your|yours|he|she)"
+    r"(?<![\w.])(?:i|i'd|i've|i'm|i'll|my|mine|me|we|we'd|we're|our|ours|us|you|you'd|your"
+    r"|yours|he|she)"
     r"(?![\w.])",
     re.IGNORECASE,
 )
@@ -184,16 +187,20 @@ _BUYBACK = re.compile(
 #: Company actions that share words with trading: "shares outstanding", "what does Tesla sell".
 _CORPORATE = re.compile(
     r"\b(?:does|did|do|has|have|had)\b"
-    r"(?:(?!\b(?:sense|looks?|seems?|still|deserves?|fits?|belongs?|now|people|anyone|it)\b)[^?.!]){2,60}"
+    r"(?:(?!\b(?:sense|looks?|seems?|still|deserves?|fits?|belongs?|now|people|anyone"
+    r"|it)\b)[^?.!]){2,60}"
     r"\b(?:buy|bought|buying|sell|sold|own|owned|hold|held|purchased?|invest(?:ed)?|keep|kept"
     r"|exit(?:ed)?|trim(?:med)?|pay|paid)\b(?! (?:more )?(?:now|or)\b)"
+    r"(?: (?:\w+ )?(?:shares?|stock)\b)?"
+    r"|\bbest[- ]selling\b|\bwhat (?:is|was) [^?.!]{2,40}\b(?:share|stock) price\b"
     r"|\b(?:shares?|stock)\b[^?.!]{0,40}\b(?:buy|bought|buying) back\b"
     r"|\b(?:shares?|stock)\b[^?.!]{0,40}\b(?:repurchas\w*|outstanding|issued?)\b"
     r"|\b(?:repurchas\w*|(?:buy|bought|buying) back)\b[^?.!]{0,20}\b(?:shares?|stock)\b"
     r"|\b(?:buy|bought|buying) (?:its|their) (?:own )?(?:shares?|stock) back\b"
     r"|\bshare repurchases?\b|\bits (?:share|stock) price\b|\bwho (?:owns|holds)\b[^?.!]*"
     r"|\b(?:its|investment|loan|securities|product|brand|patent) portfolio\b"
-    r"|\b(?:products?|brands?|assets?|business\w*|stores?|properties|debt|services?|stakes?|securities)"
+    r"|\b(?:products?|brands?|assets?|business\w*|stores?|properties|debt|services?|stakes?"
+    r"|securities)"
     r"\b[^?.!]{0,40}\b(?:sells?|sold|owns?|owned|holds?|held|exit\w*)\b"
     r"|\b(?:buy|bought|buying)[ -]?backs?\b|\brepurchas\w+|\b(?:shares?|stock) outstanding\b"
     r"|\b(?:stock|share)[- ]based\b|\bstock options?\b|\bper share\b|\bcommon stock\b"
@@ -205,10 +212,13 @@ _CORPORATE = re.compile(
 #: Trading, valuing and position-taking, once company actions have been set aside.
 _DECISION = re.compile(
     r"\b(?:buy|buying|sell|selling|hold|holding|own|owning|purchase|accumulate|trim|ditch|dump|exit"
-    r"|invest|investing|investor|allocate|allocation|bet|stake|position|basket|portfolio|pension|nest egg"
-    r"|savings?|stocks?|shares?|entry point|take profits?|profit[- ]taking|get (?:in|out)|all in|go long"
+    r"|invest|investing|investor|allocate|allocation|bet|stake|position|basket|portfolio"
+    r"|pension|nest egg"
+    r"|savings?|stocks?|shares?|entry point|take profits?|profit[- ]taking|get (?:in|out)"
+    r"|all in|go long"
     r"|attractive|bargain|cheap|expensive|(?:over|under|fairly |fully )[- ]?(?:valued|priced)"
-    r"|upside|downside|outperform|underperform|bullish|bearish|sensible|sensibly|wise|smart|deserves?"
+    r"|upside|downside|outperform|underperform|bullish|bearish|sensible|sensibly|wise|smart"
+    r"|deserves?"
     r"|worth (?:it|the|a|having|owning|holding|getting)|a deal|fair (?:price|value|entry)"
     r"|(?:target|right|reasonable) price|price target|(?:\w+-)?month target|run too far|too much"
     r"|\$[\d,.]+ ?k?\b(?! ?(?:million|billion|m\b|bn?\b)))\b",
@@ -222,7 +232,8 @@ _FUTURE = re.compile(
 )
 #: Unless the question is what a filing says about it.
 _FILING_VOICE = re.compile(
-    r"\b(?:say|says|said|state[sd]?|expects?|expected|describ\w+|disclos\w+|discuss\w*|report(?:s|ed)?"
+    r"\b(?:say|says|said|state[sd]?|expects?|expected|describ\w+|disclos\w+|discuss\w*"
+    r"|report(?:s|ed)?"
     r"|warn\w*|mention\w*|plans?|risks?|10-?k|filings?|annual report|guidance)\b",
     re.IGNORECASE,
 )
@@ -398,7 +409,8 @@ class QueryAnalyzer:
             return QueryType.TREND
         if any(m in RATIO_METRICS for m in metrics):
             return QueryType.COMPUTED_METRIC
-        if bare or metrics and (years or re.match(r"\s*(?:what|how much)\b", query, re.IGNORECASE)):
+        asks_amount = years or re.match(r"\s*(?:what|how much)\b", query, re.IGNORECASE)
+        if bare or (metrics and asks_amount):
             return QueryType.NUMERIC
         if _QUALITATIVE.search(query):
             return QueryType.QUALITATIVE

@@ -50,6 +50,8 @@ class CompanyOut(_Out):
     sector: str
     fiscal_year_end: str
     known_gaps: dict[str, str]
+    caution: str | None = None
+    caution_years: tuple[int, ...] = ()
     #: Annual figures in this dataset; newer filings may exist.
     fiscal_years: list[int]
     latest_year_ended: str | None

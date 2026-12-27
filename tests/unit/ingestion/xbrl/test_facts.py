@@ -312,3 +312,33 @@ def test_parent_equity_and_total_equity_diverge_when_there_is_nci() -> None:
         find(parsed, "shareholders_equity", 2024).value == 180
     )  # parent only: ROE denominator  # type: ignore[union-attr]
     assert find(parsed, "total_equity", 2024).value == 200  # type: ignore[union-attr]
+
+
+# ---------------- a year-long period is not always a fiscal year
+def test_trailing_twelve_months_are_not_a_fiscal_year() -> None:
+    """Amazon's 10-Qs report trailing twelve months. They once replaced the real fiscal 2025
+    figure and created a fiscal 2026 that had not ended."""
+    parsed = parse(
+        row(REV, "2025-12-31", 77_670, start="2025-01-01", filed="2026-02-06"),
+        row(REV, "2025-06-30", 70_623, start="2024-07-01", form="10-Q", filed="2026-07-31"),
+        row(REV, "2026-06-30", 135_281, start="2025-07-01", form="10-Q", filed="2026-07-31"),
+        fye="12-31",
+    )
+    fact = find(parsed, "revenue", 2025)
+    assert fact is not None and fact.value == 77_670
+    assert find(parsed, "revenue", 2026) is None
+    assert len(parsed.versions) == 3  # still kept as reported history
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "fye", "year"),
+    [
+        ("2022-01-03", "2023-01-01", "12-31", 2022),  # J&J: a 52-week year ending in January
+        ("2023-01-30", "2024-01-28", "01-31", 2024),  # Nvidia
+        ("2022-09-25", "2023-09-30", "09-30", 2023),  # Apple: 53 weeks
+    ],
+)
+def test_52_and_53_week_years_are_still_fiscal_years(
+    start: str, end: str, fye: str, year: int
+) -> None:
+    assert find(parse(row(REV, end, 1, start=start), fye=fye), "revenue", year) is not None

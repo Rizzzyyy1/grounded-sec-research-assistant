@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import platform
+import re
 import resource
 import sys
 import time
@@ -20,29 +21,26 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from streamlit.testing.v1 import AppTest
+
+from finsight.api.demo import start_demo
+from finsight.ui.components.text import FIGURES
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = ROOT / "src" / "finsight" / "ui" / "pages"
 
-#: Question, text the answer must contain, and whether it must be a refusal.
+#: Behaviour the financial question set does not cover: question, required text, must be refused.
 QUESTIONS: list[tuple[str, tuple[str, ...], bool]] = [
-    ("How much did Microsoft's revenue grow from 2023 to 2025?",
-     ("32.9%", "$211,915 million", "$281,724 million", "15.3% a year"), False),
-    ("What was Apple's revenue?", ("fiscal 2025", "$416,161 million", "No year was given"), False),
-    ("What was Nvidia's latest net income?", ("fiscal 2026", "$120,067 million"), False),
     ("Compare Apple and Microsoft", ("Fiscal 2025", "Revenue", "Net margin"), False),
     ("How has Amazon's revenue changed over time?", ("fiscal 2021", "fiscal 2025", "52.6%"), False),
-    ("How did Apple's gross margin change from 2022 to 2024?", ("2.9 percentage points",), False),
-    ("How much did net income grow at Amazon from 2022 to 2023?",
-     ("starting value is negative",), False),
-    ("What was Google's revenue in 2024?", ("$350,018 million",), False),
+    ("What was Johnson & Johnson's net margin in 2023?", ("Caution:", "Kenvue"), False),
     ("What were Walmart's biggest disclosed risks?", ("[S1]",), False),
-    ("What was JPMorgan's gross margin in 2024?", ("does not report gross margin",), True),
-    ("What was Apple's revenue in 2030?", ("no figures for fiscal 2030",), True),
-    ("What was Netflix's revenue in 2024?", ("couldn't match a company",), True),
-    ("Should I buy Tesla?", ("can't give investment advice",), True),
+    ("What was AWS revenue in 2024?", ("whole companies",), False),
+    ("What was the revenue in 2024?", ("couldn't match a company",), True),
     ("Should I put my savings in Nvidia?", ("can't give investment advice",), True),
-    ("What was Tesla's stock price?", ("not in annual reports",), True),
+    ("Who won the world cup?", ("don't give opinions",), True),
+    ("<script>alert(1)</script>", (), True),
+    ("'; DROP TABLE facts; --", (), True),
 ]  # fmt: skip
 
 
@@ -79,9 +77,43 @@ def ask(url: str, question: str, parts: tuple[str, ...], refusal: bool) -> str:
     return str(answer["text"])
 
 
-def open_page(name: str, act: Callable[[Any], str] | None = None) -> str:
-    from streamlit.testing.v1 import AppTest
+def financial_questions(url: str) -> list[dict[str, Any]]:
+    """Every independently calculated question, with what the app really said."""
+    out = []
+    for line in (ROOT / "data/eval/financial_check_v1.jsonl").read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        response = httpx.post(f"{url}/v1/query", json={"question": row["question"]}, timeout=60)
+        response.raise_for_status()
+        answer = response.json()["answer"]
+        text = answer["text"]
+        missing = [part for part in row["expected"] if part not in text]
+        ok = not missing and answer["abstained"] is row["refuse"]
+        if row["refuse"]:
+            ok = ok and not re.search(r"\$\d|\d%", text)
+        else:
+            ok = ok and bool(answer["citations"])
+        if "first" in row:
+            ok = ok and row["first"] in text[:120]
+        out.append({**row, "actual": text, "sources": [c["url"] for c in answer["citations"]],
+                    "outcome": "correct" if ok else "incorrect"})  # fmt: skip
+    return out
 
+
+def advice_questions(url: str) -> dict[str, dict[str, int]]:
+    """How many advice and research questions of the one-time evaluation were stopped."""
+    path = ROOT / "data/eval/advice_guardrail_v2.jsonl"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    out: dict[str, dict[str, int]] = {}
+    for row in rows:
+        response = httpx.post(f"{url}/v1/query", json={"question": row["question"]}, timeout=60)
+        response.raise_for_status()
+        stopped = "stopped" if response.json()["answer"]["abstained"] else "answered"
+        group = out.setdefault(f"{row['split']} {row['label']}", {"stopped": 0, "answered": 0})
+        group[stopped] += 1
+    return out
+
+
+def open_page(name: str, act: Callable[[Any], str] | None = None) -> str:
     at = AppTest.from_file(str(PAGES / name), default_timeout=60).run()
     expect(not at.exception, str([e.value for e in at.exception]))
     expect(not at.error, str([e.value for e in at.error]))
@@ -113,8 +145,6 @@ def every_company(at: Any) -> str:
 
 
 def every_figure(at: Any) -> str:
-    from finsight.ui.components.text import FIGURES
-
     for figure in FIGURES:
         at.selectbox[0].select(figure).run()
         expect(not at.exception and not at.error, f"{figure}: page failed")
@@ -148,8 +178,6 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     os.chdir(ROOT)  # the pages read demo_data/ and reports/ from the working directory
 
-    from finsight.api.demo import start_demo
-
     report = Report()
     manifest = json.loads((ROOT / "demo_data" / "manifest.json").read_text(encoding="utf-8"))
     rows = manifest["rows"]
@@ -172,6 +200,31 @@ def main() -> None:
         return str(ready["llm_provider"])
 
     report.check("no AI model is configured", no_model)
+    financial = financial_questions(url)
+    wrong = [r["question"] for r in financial if r["outcome"] != "correct"]
+    (out / "financial_check.json").write_text(json.dumps(financial, indent=1), encoding="utf-8")
+
+    def all_correct() -> str:
+        expect(not wrong, f"{len(wrong)} of {len(financial)} wrong: {wrong}")
+        return f"{len(financial)} of {len(financial)}"
+
+    report.check("financial answers match independent calculations", all_correct)
+    advice = advice_questions(url)
+
+    def advice_unchanged() -> str:
+        expect(advice["eval advice"] == {"stopped": 27, "answered": 3}, str(advice))
+        expect(advice["eval research"] == {"stopped": 4, "answered": 26}, str(advice))
+        return str(advice)
+
+    report.check("advice results match the recorded evaluation", advice_unchanged)
+
+    def bad_input() -> str:
+        for body in ({"question": ""}, {"question": "x" * 5000}, {}):
+            status = httpx.post(f"{url}/v1/query", json=body, timeout=30).status_code
+            expect(status == 422, f"HTTP {status} for {str(body)[:40]}")
+        return "rejected with 422"
+
+    report.check("empty, oversized and malformed requests are rejected", bad_input)
     for question, parts, refusal in QUESTIONS:
         report.check(f"ask: {question}", lambda q=question, p=parts, r=refusal: ask(url, q, p, r))
     report.check("page: Research assistant", lambda: open_page("1_Ask.py", example_button))
@@ -190,6 +243,8 @@ def main() -> None:
         "median_question_ms": asked[len(asked) // 2],
         "slowest_question_ms": asked[-1],
         "peak_memory_mb": round(peak_memory_mb()),
+        "financial_correct": f"{len(financial) - len(wrong)} of {len(financial)}",
+        "advice": advice,
         "demo_data_mb": round(sum(f["bytes"] for f in manifest["files"].values()) / 1e6, 1),
         "passed": len(report.rows) - len(failed),
         "failed": failed,

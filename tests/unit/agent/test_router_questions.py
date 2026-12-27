@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 from finsight.agent.router import ToolRouterAgent
@@ -25,6 +27,7 @@ def router(ctx: AgentContext) -> ToolRouterAgent:
         "apple's total net sales for fiscal year 2024",
         "What is Apple's latest revenue?",
         "How much revenue did Apple have?",
+        "Apple revenue",
     ],
 )
 def test_phrasings_of_one_question_give_one_answer(router: ToolRouterAgent, question: str) -> None:
@@ -64,6 +67,8 @@ def test_a_plain_comparison_uses_a_year_both_companies_have(router: ToolRouterAg
         ("What was Netflix's revenue in 2024?", "needs_clarification"),
         ("What was Apple's revenue in 2030?", "tool_error"),
         ("What was Apple's stock price in 2024?", "not_in_filings"),
+        ("What was Apple's customer satisfaction score in 2024?", "unsupported_metric"),
+        ("Will Apple's revenue grow next year?", "out_of_scope"),
         ("Who won the world cup?", "unsupported_request"),
         ("Tell me a joke", "unsupported_request"),
     ],
@@ -85,3 +90,18 @@ def test_growth_tool_rejects_reversed_years(ctx: AgentContext) -> None:
     with pytest.raises(ToolError):
         dispatch(ctx, "compute_growth",
                  {"ticker": "AAPL", "metric": "revenue", "start_year": 2024, "end_year": 2022})  # fmt: skip
+
+
+def test_net_income_on_a_mixed_basis_carries_a_caution(ctx: AgentContext) -> None:
+    def ask(years: tuple[int, ...], question: str) -> str:
+        companies = tuple(
+            c.model_copy(update={"caution": "Not comparable.", "caution_years": years})
+            for c in ctx.universe.companies
+        )
+        universe = ctx.universe.model_copy(update={"companies": companies})
+        world = dataclasses.replace(ctx, universe=universe)
+        return ToolRouterAgent(world, lambda q: Answer(question=q, text="", model="rag")).answer(question).text
+
+    assert "Caution: Not comparable." in ask((2024,), "What was Apple's net margin in 2024?")
+    assert "Caution" not in ask((2024,), "What was Apple's revenue in 2024?")
+    assert "Caution" not in ask((2022,), "What was Apple's net margin in 2024?")

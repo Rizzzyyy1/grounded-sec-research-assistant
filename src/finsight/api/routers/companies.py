@@ -63,6 +63,7 @@ def companies(services: ServicesDep) -> list[CompanyOut]:
             last = services.ctx.facts.get_fact(c.ticker, "revenue", years[-1]) if years else None
         out.append(
             CompanyOut(ticker=c.ticker, name=c.name, sector=c.sector, known_gaps=c.known_gaps,
+                       caution=c.caution, caution_years=c.caution_years,
                        fiscal_year_end=c.fiscal_year_end, fiscal_years=years,
                        latest_year_ended=last.end.isoformat() if last else None)
         )  # fmt: skip

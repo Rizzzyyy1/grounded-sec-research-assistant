@@ -7,7 +7,7 @@ import streamlit as st
 
 from finsight.ui.client import ApiClient, ApiError
 from finsight.ui.components.charts import lines, money_bars
-from finsight.ui.components.text import CALCULATION, FIGURES, display
+from finsight.ui.components.text import CALCULATION, FIGURES, display, plain_dollars
 
 st.set_page_config(page_title="FinSight - Company overview", layout="wide")
 st.title("Company overview")
@@ -41,6 +41,8 @@ st.caption(
     f"{company['sector']}. FY{year} ended {revenue['period_end'] if revenue else 'on an unknown date'}. "
     f"The latest year in this dataset is FY{years[-1]}; newer filings may exist."
 )
+if company["caution"] and year in company["caution_years"]:
+    st.warning(plain_dollars(company["caution"]))
 
 for column, metric in zip(
     st.columns(4), ["revenue", "net_income", "operating_margin", "net_margin"], strict=True
@@ -71,7 +73,7 @@ with left:
     st.subheader("Revenue and net income")
     st.caption("US dollars, billions")
     if rows:
-        st.plotly_chart(money_bars(rows), use_container_width=True, key="money")
+        st.plotly_chart(money_bars(rows), key="money")
 rows = [
     {"year": y, "series": FIGURES[m][0], "value": p["value"]}
     for m in MARGINS
@@ -81,7 +83,7 @@ with right:
     st.subheader("Margins")
     st.caption("Share of revenue")
     if rows:
-        st.plotly_chart(lines(rows, kind="ratio"), use_container_width=True, key="margins")
+        st.plotly_chart(lines(rows, kind="ratio"), key="margins")
     else:
         st.info("Margins are not available for this company.")
 
@@ -92,7 +94,7 @@ table = {
     }
     for m in FIGURES
 }
-st.dataframe(pd.DataFrame(table).T, use_container_width=True)
+st.dataframe(pd.DataFrame(table).T)
 missing = [m for m in FIGURES if not series[m]]
 for m in missing:
     reason = company["known_gaps"].get(m, "It does not apply to this company or is not disclosed.")

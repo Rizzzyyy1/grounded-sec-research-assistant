@@ -7,7 +7,7 @@ import streamlit as st
 
 from finsight.ui.client import ApiClient, ApiError
 from finsight.ui.components.charts import lines
-from finsight.ui.components.text import CALCULATION, FIGURES, display
+from finsight.ui.components.text import CALCULATION, FIGURES, display, plain_dollars
 
 st.set_page_config(page_title="FinSight - Company comparison", layout="wide")
 st.title("Company comparison")
@@ -56,7 +56,7 @@ if len(have) < 2 or not shared:
 st.plotly_chart(
     lines([{"year": y, "series": t, "value": v} for t in have for y, v in sorted(values[t].items())
            if y in shared], kind=kind),
-    use_container_width=True, key="compare",
+    key="compare",
 )  # fmt: skip
 st.caption("US dollars, billions" if kind == "usd" else label)
 
@@ -75,9 +75,12 @@ st.dataframe(
         ]
     ),
     hide_index=True,
-    use_container_width=True,
 )
 st.caption(
     f"Only years all of these companies have are shown, up to FY{shared[-1]}. Companies close their "
     "books in different months, so the same fiscal year can cover different calendar periods."
 )
+if metric in {"net_income", "net_margin", "roe", "roa"}:
+    for t in have:
+        if companies[t]["caution"] and year in companies[t]["caution_years"]:
+            st.warning(plain_dollars(companies[t]["caution"]))

@@ -1,6 +1,16 @@
-# Streamlit Community Cloud only (see docs/DEMO.md); everything else installs from pyproject.toml.
-# No embedding model, vector store or LLM client: the public demo uses none of them.
+# The public demo only (docs/DEMO.md). Everything else installs from pyproject.toml.
+# No embedding model, vector store or LLM client: the demo uses none of them.
+# Exact versions, so a restart of the hosted app cannot pull in an untested release.
 -e .[data,api,ui]
-numpy>=1.26
-bm25s>=0.2
-streamlit>=1.46,<1.50
+bm25s==0.3.11
+duckdb==1.5.5
+fastapi==0.141.1
+httpx==0.28.1
+numpy==2.5.3
+pandas==3.0.6
+plotly==7.1.0
+pyarrow==25.0.1
+pydantic==2.13.5
+starlette==1.6.0
+streamlit==1.64.0
+uvicorn==0.53.0

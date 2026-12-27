@@ -100,6 +100,11 @@ companies:
     aliases: ["J&J"]
     known_gaps:
       operating_income: "J&J does not report an operating income line."
+    caution: >-
+      J&J separated its consumer business (Kenvue) in 2023. Revenue for 2021 to 2023 excludes that
+      business, but net income still includes it and, in 2023, the one-off gain from the separation. Net
+      income, net margin and returns for those years are not comparable with later ones.
+    caution_years: [2021, 2022, 2023]
 
   - ticker: PG
     name: "The Procter & Gamble Company"

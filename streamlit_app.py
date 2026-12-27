@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent
 UI = ROOT / "src" / "finsight" / "ui"
 
 
-@st.cache_resource(show_spinner="Loading 60 annual reports. This happens once after the app wakes up...")
+@st.cache_resource(show_spinner="Loading 60 annual reports, which happens once per restart...")
 def demo_url() -> str:
     return start_demo(ROOT)
 

@@ -252,6 +252,11 @@ class ToolRouterAgent:
                           abstain_reason="tool_error")  # fmt: skip
         warnings = tuple(f"unverified figure: {n}" for n in unverified_numbers(text, run.evidence))
         cited = to_citations(run.ctx.registry.context())
+        for ticker in dict.fromkeys(c.ticker for c in cited if c.metric == "net_income"):
+            company = self._ctx.universe.company(ticker)
+            years = {c.fiscal_year for c in cited if c.ticker == ticker}
+            if company.caution and years & set(company.caution_years):
+                run.notes.append(f"Caution: {company.caution}")
         return finish("\n\n".join([text, *run.notes]), citations=cited, warnings=warnings)
 
     # ------------------------------------------------------------------ routing

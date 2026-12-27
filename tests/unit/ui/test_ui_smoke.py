@@ -47,6 +47,8 @@ class StubClient:
                 "sector": "IT",
                 "fiscal_year_end": "09-30",
                 "known_gaps": {},
+                "caution": None,
+                "caution_years": [],
                 "fiscal_years": [2023, 2024],
                 "latest_year_ended": "2024-09-28",
             }

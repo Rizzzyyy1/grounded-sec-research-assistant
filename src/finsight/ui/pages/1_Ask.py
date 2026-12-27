@@ -68,7 +68,7 @@ if not is_demo:
 st.markdown("**Try an example**")
 for row in (EXAMPLES[:3], EXAMPLES[3:]):
     for column, example in zip(st.columns(3), row, strict=True):
-        column.button(example, on_click=use_example, args=(example,), use_container_width=True)
+        column.button(example, on_click=use_example, args=(example,), width="stretch")
 
 with st.form("ask"):
     question = st.text_input(
@@ -92,7 +92,6 @@ with st.expander("Companies and years covered"):
             ]
         ),
         hide_index=True,
-        use_container_width=True,
     )
     st.caption(
         "Text search covers the annual reports for FY2021 to FY2025. This is a fixed snapshot: "
@@ -149,8 +148,7 @@ if answer["tool_calls"]:
                 ]
             ),
             hide_index=True,
-            use_container_width=True,
-        )
+            )
 cost = answer["usage"]["cost_usd"]
 st.caption(
     f"Answered in {answer['latency_ms']:.0f} ms"

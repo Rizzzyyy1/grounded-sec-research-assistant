@@ -54,4 +54,5 @@ reports/*.log
 
 # demo check
 .venv-demo/
+.venv-deploy/
 demo_check/

@@ -4,9 +4,9 @@ Run from the repository root, after ``finsight ingest``, ``process`` and ``index
 
     python scripts/build_demo_bundle.py
 
-The fact database is rebuilt rather than copied. The working copy records where each filing was
-saved on the developer's machine, and clearing that column in a copy would leave the old bytes in
-the file. The build stops if a local path, a personal email address or a key-like string is left
+The fact database is rebuilt rather than copied, from the reported values it holds. The working copy
+records where each filing was saved on the developer's machine, and clearing that column in a copy
+would leave the old bytes in the file. The build stops if a local path, a personal email address or a key-like string is left
 anywhere, including inside the compressed Parquet and DuckDB files.
 """
 
@@ -17,16 +17,25 @@ import hashlib
 import json
 import re
 import shutil
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
 import duckdb
 
 from finsight.config.settings import Settings, get_settings
-from finsight.config.universe import load_universe
+from finsight.config.universe import Universe, load_universe
+from finsight.core.schemas import FilingRef
 from finsight.evaluation.datasets import load_gold
 from finsight.evaluation.regrade import Regraded, counts, regrade_run
+from finsight.ingestion.pipeline import HISTORY_YEARS
+from finsight.ingestion.xbrl.facts import (
+    ParsedFacts,
+    RawFact,
+    latest_versions,
+    normalize,
+    resolve_metrics,
+)
 from finsight.ingestion.xbrl.store import FactStore
 from finsight.processing.pipeline import read_chunks, write_chunks
 from finsight.retrieval.query_analysis import QueryAnalyzer
@@ -40,29 +49,55 @@ _PRIVATE = {
 _EMAIL = re.compile(rb"[A-Za-z0-9._%+-]+@(?:gmail|outlook|hotmail|yahoo|icloud|stonybrook)\.\w+")
 
 
-def export_facts(source: Path, target: Path) -> dict[str, int]:
-    """Copy what the demo reads into a new database, without local file paths.
+def export_facts(source: Path, target: Path, universe: Universe) -> dict[str, int]:
+    """Rebuild the annual and quarterly facts from every value the SEC filings reported.
 
-    ``fact_versions`` (restatement history) is left empty: nothing in the demo uses it.
+    The source's own ``facts`` table is not copied, because it was made by whichever version of the
+    loader last ran. Restatement history, which the demo does not use, is left out.
     """
     target.unlink(missing_ok=True)
-    FactStore(target).close()  # creates the schema
-    con = duckdb.connect(str(target))
+    first_year = min(universe.fiscal_years) - HISTORY_YEARS
+    old = duckdb.connect(str(source), read_only=True)
     try:
-        quoted = str(source).replace("'", "''")
-        con.execute(f"ATTACH '{quoted}' AS src (READ_ONLY)")
-        con.execute("INSERT INTO facts SELECT * FROM src.facts")
-        con.execute("INSERT INTO companies SELECT * FROM src.companies")
-        con.execute("INSERT INTO filings SELECT * REPLACE (NULL AS local_path) FROM src.filings")
-        con.execute("DETACH src")
-        con.execute("CHECKPOINT")
+        with FactStore(target) as new:
+            for c in universe.companies:
+                rows = old.execute(
+                    "SELECT metric, tag, unit, start_date, end_date, value, form, filed, accession "
+                    "FROM fact_versions WHERE ticker = ?",
+                    [c.ticker],
+                ).fetchall()
+                raw = [
+                    RawFact(m, tag, unit, _date(start), date.fromisoformat(str(end)), value, form,
+                            date.fromisoformat(str(filed)), accession)
+                    for m, tag, unit, start, end, value, form, filed, accession in rows
+                ]  # fmt: skip
+                cik = old.execute("SELECT cik FROM companies WHERE ticker = ?", [c.ticker]).fetchone()
+                if not raw or cik is None:
+                    raise SystemExit(f"no reported values for {c.ticker} in {source}")
+                facts = normalize(
+                    resolve_metrics(latest_versions(raw)), ticker=c.ticker, cik=cik[0],
+                    fiscal_year_end=c.fiscal_year_end, min_fiscal_year=first_year,
+                )  # fmt: skip
+                new.replace_company_facts(c.ticker, ParsedFacts(facts=facts, versions=[]))
+                new.upsert_company(c.ticker, cik=cik[0], name=c.name, sector=c.sector,
+                                   fiscal_year_end=c.fiscal_year_end)  # fmt: skip
+            columns = "ticker, cik, company, form, accession, filed, period_of_report, fiscal_year, "
+            columns += "fiscal_period, primary_doc, url, sha256, size_bytes"
+            filings = old.execute(f"SELECT {columns} FROM filings ORDER BY accession").fetchall()  # noqa: S608
+            for f in filings:
+                ref = FilingRef(
+                    ticker=f[0], cik=f[1], company=f[2], form=f[3], accession=f[4],
+                    filed=str(f[5]), period_of_report=str(f[6]), fiscal_year=f[7],
+                    fiscal_period=f[8], primary_doc=f[9], url=f[10],
+                )  # fmt: skip
+                new.upsert_filing(ref, sha256=f[11], size_bytes=f[12])  # no local path
+            return {t: new.count(t) for t in ("facts", "companies", "filings")}
     finally:
-        con.close()
-    with FactStore(source) as old, FactStore(target) as new:
-        for table in ("facts", "companies", "filings"):
-            if old.count(table) != new.count(table):
-                raise SystemExit(f"{table}: {new.count(table)} rows exported, {old.count(table)} expected")
-        return {t: new.count(t) for t in ("facts", "companies", "filings")}
+        old.close()
+
+
+def _date(value: object) -> date | None:
+    return None if value is None else date.fromisoformat(str(value))
 
 
 def export_chunks(source: Path, target: Path) -> int:
@@ -120,6 +155,25 @@ def assert_nothing_private(folder: Path) -> None:
             raise SystemExit(f"{path} contains {' and '.join(found)}; not publishable")
 
 
+def content_hashes(folder: Path) -> dict[str, str]:
+    """Hashes of what the files say, not how they are stored, so two builds can be compared."""
+
+    def digest(lines: list[str]) -> str:
+        return hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
+
+    out: dict[str, str] = {}
+    if (folder / "facts.duckdb").is_file():
+        con = duckdb.connect(str(folder / "facts.duckdb"), read_only=True)
+        try:
+            for table in ("facts", "companies", "filings"):
+                out[table] = digest([str(r) for r in con.execute(f"SELECT * FROM {table}").fetchall()])  # noqa: S608
+        finally:
+            con.close()
+    if (folder / "chunks.parquet").is_file():
+        out["passages"] = digest([c.model_dump_json() for c in read_chunks(folder / "chunks.parquet")])
+    return out
+
+
 def write_manifest(out: Path, rows: dict[str, int]) -> None:
     files = sorted(p for p in out.rglob("*") if p.is_file() and p.name != "manifest.json")
     manifest = {
@@ -129,6 +183,7 @@ def write_manifest(out: Path, rows: dict[str, int]) -> None:
         "built_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "built_by": "scripts/build_demo_bundle.py",
         "rows": rows,
+        "content_sha256": content_hashes(out),
         "files": {
             str(p.relative_to(out)): {
                 "bytes": p.stat().st_size,
@@ -142,12 +197,13 @@ def write_manifest(out: Path, rows: dict[str, int]) -> None:
 
 def build(settings: Settings, run: str, out: Path) -> dict[str, int]:
     out.mkdir(parents=True, exist_ok=True)
-    rows = export_facts(settings.fact_db_path, out / "facts.duckdb")
+    universe = load_universe(settings.configs_dir / "universe.yaml")
+    rows = export_facts(settings.fact_db_path, out / "facts.duckdb", universe)
     rows["passages"] = export_chunks(settings.processed_dir / "chunks.parquet", out / "chunks.parquet")
     shutil.copytree(settings.index_dir / "bm25", out / "bm25", dirs_exist_ok=True)
 
     gold = {e.id: e for e in load_gold(settings.eval_dir / "gold_v1.jsonl")}
-    analyzer = QueryAnalyzer(load_universe(settings.configs_dir / "universe.yaml"))
+    analyzer = QueryAnalyzer(universe)
     with FactStore(out / "facts.duckdb") as facts:
         regraded = regrade_run(settings.runs_dir / run, gold, facts, analyzer)
     rows["saved_answers"] = len(regraded)
@@ -162,10 +218,12 @@ def build(settings: Settings, run: str, out: Path) -> dict[str, int]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", default=DEFAULT_RUN, help="run folder under reports/runs/")
+    parser.add_argument("--out", type=Path, default=OUT)
     args = parser.parse_args()
-    rows = build(get_settings(), args.run, OUT)
-    size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
-    print(f"wrote {OUT}/ ({size / 1e6:.0f} MB): {rows}")
+    out: Path = args.out
+    rows = build(get_settings(), args.run, out)
+    size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
+    print(f"wrote {out}/ ({size / 1e6:.0f} MB): {rows}")
     print("privacy check passed: no local paths, personal email addresses or keys")
 
 

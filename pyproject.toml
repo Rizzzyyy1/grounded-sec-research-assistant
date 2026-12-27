@@ -63,7 +63,7 @@ eval = ["scipy>=1.13", "scikit-learn>=1.5", "matplotlib>=3.9"]
 notebooks = ["nbformat>=5.10", "nbclient>=0.10", "ipykernel>=6.29", "matplotlib>=3.9"]
 # Phase 7: serving
 api = ["fastapi>=0.111", "uvicorn[standard]>=0.30", "sse-starlette>=2.1"]
-ui = ["streamlit>=1.36", "plotly>=5.22", "httpx>=0.27", "pandas>=2.2"]
+ui = ["streamlit>=1.50", "plotly>=5.22", "httpx>=0.27", "pandas>=2.2"]
 # Tooling
 dev = [
     "pytest>=8.2",
