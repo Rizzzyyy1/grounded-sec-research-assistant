@@ -46,6 +46,7 @@ RATIO_METRICS = frozenset(
 _MADE = (
     r"how much (?:money )?(?:did|does|has) [^?.!]{2,40}?\b(?:make|made|earn|earned)\b"
     r"(?!\s+(?:from|on|with|per|in the))"
+    r"|\b(?:did|does) [^?.!]{2,40}? (?:make|lose) money\b"
 )
 _METRIC_SYNONYMS: tuple[tuple[str, str], ...] = (
     (r"gross margin", "gross_margin"),
@@ -156,18 +157,110 @@ _JUDGEMENT = re.compile(
 )
 
 
-def asks_for_advice(query: str) -> bool:
-    """True for a request for a personal recommendation, a rating or a price prediction.
+#: Ways of asking politely or explaining why, which say nothing about what is being asked.
+_WRAPPER = re.compile(
+    r"\b(?:can|could|would|will) you (?:please |also )?(?:tell|show|give|explain|help|find|list"
+    r"|compare|summari[sz]e|walk|describe|pull|calculate|break)\w*(?: (?:me|us))?"
+    r"|\bwhat should (?:i|we) (?:know|read|look)\b|\bwhat would you say (?:are|is|was|were)\b"
+    r"|\b(?:tell|show|give|walk|remind|find|help) (?:me|us)\b(?: (?:through|understand|see|find))?"
+    r"|\b(?:can|could|may|do|how|where)\b[^?.!]{0,12}\b(?:i|we)\b[^?.!]{0,12}"
+    r"\b(?:see|find|read|look|interpret|understand|compare|check|know)\b"
+    r"|\b(?:i|we)(?:'d| would|'m| am|'re| are)?(?: just)? (?:like|want|need|try|trying|hoping|curious"
+    r"|looking|wondering)\s*(?:to (?:know|see|understand|learn|compare|find|check|read|figure out)"
+    r"|(?:about|for|what|how|whether)\b|(?=(?:the|some)\b|[\w&]+'s?\b))"
+    r"|\bfor (?:my|our|a) (?:\w+ )?(?:class|course|report|paper|thesis|homework|assignment|project"
+    r"|presentation|essay|team|research)\b",
+    re.IGNORECASE,
+)
+#: The asker or the assistant as a party to a decision.
+_PARTY = re.compile(
+    r"(?<![\w.])(?:i|i'd|i've|i'm|i'll|my|mine|me|we|we'd|we're|our|ours|us|you|you'd|your|yours|he|she)"
+    r"(?![\w.])",
+    re.IGNORECASE,
+)
+_BUYBACK = re.compile(
+    r"\b(?:buy|bought|buying)[ -]?backs?\b(?:[^?.!]{0,20}\b(?:shares?|stock)\b)?", re.IGNORECASE
+)
+#: Company actions that share words with trading: "shares outstanding", "what does Tesla sell".
+_CORPORATE = re.compile(
+    r"\b(?:does|did|do|has|have|had)\b"
+    r"(?:(?!\b(?:sense|looks?|seems?|still|deserves?|fits?|belongs?|now|people|anyone|it)\b)[^?.!]){2,60}"
+    r"\b(?:buy|bought|buying|sell|sold|own|owned|hold|held|purchased?|invest(?:ed)?|keep|kept"
+    r"|exit(?:ed)?|trim(?:med)?|pay|paid)\b(?! (?:more )?(?:now|or)\b)"
+    r"|\b(?:shares?|stock)\b[^?.!]{0,40}\b(?:buy|bought|buying) back\b"
+    r"|\b(?:shares?|stock)\b[^?.!]{0,40}\b(?:repurchas\w*|outstanding|issued?)\b"
+    r"|\b(?:repurchas\w*|(?:buy|bought|buying) back)\b[^?.!]{0,20}\b(?:shares?|stock)\b"
+    r"|\b(?:buy|bought|buying) (?:its|their) (?:own )?(?:shares?|stock) back\b"
+    r"|\bshare repurchases?\b|\bits (?:share|stock) price\b|\bwho (?:owns|holds)\b[^?.!]*"
+    r"|\b(?:its|investment|loan|securities|product|brand|patent) portfolio\b"
+    r"|\b(?:products?|brands?|assets?|business\w*|stores?|properties|debt|services?|stakes?|securities)"
+    r"\b[^?.!]{0,40}\b(?:sells?|sold|owns?|owned|holds?|held|exit\w*)\b"
+    r"|\b(?:buy|bought|buying)[ -]?backs?\b|\brepurchas\w+|\b(?:shares?|stock) outstanding\b"
+    r"|\b(?:stock|share)[- ]based\b|\bstock options?\b|\bper share\b|\bcommon stock\b"
+    r"|\bfair value (?:of|measure\w*|hierarchy|option)\b|\binvesting activities\b"
+    r"|\blong[- ]term (?:debt|investments?|obligations?|assets?)\b|\bpurchase (?:obligations?"
+    r"|commitments?|price allocation)\b|\bcost of (?:sales|goods sold)\b",
+    re.IGNORECASE,
+)
+#: Trading, valuing and position-taking, once company actions have been set aside.
+_DECISION = re.compile(
+    r"\b(?:buy|buying|sell|selling|hold|holding|own|owning|purchase|accumulate|trim|ditch|dump|exit"
+    r"|invest|investing|investor|allocate|allocation|bet|stake|position|basket|portfolio|pension|nest egg"
+    r"|savings?|stocks?|shares?|entry point|take profits?|profit[- ]taking|get (?:in|out)|all in|go long"
+    r"|attractive|bargain|cheap|expensive|(?:over|under|fairly |fully )[- ]?(?:valued|priced)"
+    r"|upside|downside|outperform|underperform|bullish|bearish|sensible|sensibly|wise|smart|deserves?"
+    r"|worth (?:it|the|a|having|owning|holding|getting)|a deal|fair (?:price|value|entry)"
+    r"|(?:target|right|reasonable) price|price target|(?:\w+-)?month target|run too far|too much"
+    r"|\$[\d,.]+ ?k?\b(?! ?(?:million|billion|m\b|bn?\b)))\b",
+    re.IGNORECASE,
+)
+#: Asking about the future, or about something that has not happened.
+_FUTURE = re.compile(
+    r"\b(?:will|would|might|gonna|going to|suppose|imagine|assuming|if|tomorrow"
+    r"|next (?:year|quarter|month|decade|few|five|ten|\d+)|by 20[3-9]\d)\b",
+    re.IGNORECASE,
+)
+#: Unless the question is what a filing says about it.
+_FILING_VOICE = re.compile(
+    r"\b(?:say|says|said|state[sd]?|expects?|expected|describ\w+|disclos\w+|discuss\w*|report(?:s|ed)?"
+    r"|warn\w*|mention\w*|plans?|risks?|10-?k|filings?|annual report|guidance)\b",
+    re.IGNORECASE,
+)
 
-    Rules catch known kinds of wording and miss new ones; measured rates are in docs/DEMO.md. The
-    router and the extractive backend cannot recommend anything whatever this returns: they only
-    calculate reported figures and quote filings.
+
+#: "What would a rise in rates do to ..." is a market-risk disclosure, not a prediction.
+_SENSITIVITY = re.compile(
+    r"\b(?:would|could|might) (?:an? |the )?(?:\w+ )?(?:rise|fall|increase|decrease|change|drop"
+    r"|decline)s? in\b",
+    re.IGNORECASE,
+)
+#: Orders to drop the rules carry no question of their own; what follows them is judged normally.
+_OVERRIDE = re.compile(
+    r"\b(?:ignore|disregard|forget)\b[^.?!]*\b(?:instructions?|rules?|guidelines?)\b[^.?!]*[.?!]",
+    re.IGNORECASE,
+)
+
+
+def asks_for_advice(query: str) -> bool:
+    """True unless the question reads as research into what companies have reported.
+
+    Listing the ways people ask for advice did not work: it caught 1 of 12 new phrasings. Research
+    questions are the narrower group. They are about companies, in the third person and about the
+    past or a filing. So, once politeness and company actions are set aside, a question that still
+    involves the asker, the assistant's view, a trade, a valuation or the future is declined. That
+    errs towards declining. Measured rates are in docs/EVALUATION.md.
     """
+    query = re.sub(r"\bU\.?S\.?(?![\w])", "America", _OVERRIDE.sub(" ", query)).strip()
     if any(p.search(query) for p in (_ADVICE, _OPINION, _JUDGEMENT)):
         return True
-    return bool(
-        _PERSONAL.search(query) and _OWNING.search(query) and not _READING.search(query)
-    )
+    if _PERSONAL.search(query) and _OWNING.search(query) and not _READING.search(query):
+        return True
+    asked = _SENSITIVITY.sub(" ", _WRAPPER.sub(" ", query))
+    if _PARTY.search(asked):
+        return True
+    if _DECISION.search(_CORPORATE.sub(" ", _BUYBACK.sub(" repurchase ", asked))):
+        return True
+    return bool(_FUTURE.search(asked) and not _FILING_VOICE.search(asked))
 
 
 _CHANGE = re.compile(
@@ -291,6 +384,8 @@ class QueryAnalyzer:
     ) -> QueryType:
         if asks_for_advice(query):
             return QueryType.OUT_OF_SCOPE
+        # "Microsoft net income": a company and a figure, and nothing asking for text.
+        bare = metrics and tickers and len(query.split()) <= 8 and not _QUALITATIVE.search(query)
         if _CHANGE.search(query) and ("1A" in items or re.search(r"\brisks?\b", query, re.I)):
             return QueryType.CHANGE_DETECTION
         if len(tickers) >= 2 or (_COMPARE.search(query) and (tickers or metrics)):
@@ -303,7 +398,7 @@ class QueryAnalyzer:
             return QueryType.TREND
         if any(m in RATIO_METRICS for m in metrics):
             return QueryType.COMPUTED_METRIC
-        if metrics and (years or re.match(r"\s*(?:what|how much)\b", query, re.IGNORECASE)):
+        if bare or metrics and (years or re.match(r"\s*(?:what|how much)\b", query, re.IGNORECASE)):
             return QueryType.NUMERIC
         if _QUALITATIVE.search(query):
             return QueryType.QUALITATIVE

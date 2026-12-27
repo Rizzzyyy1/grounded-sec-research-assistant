@@ -108,14 +108,22 @@ _FILING_TOPIC = re.compile(
     r"separat\w+|restructur\w+|strateg\w+|research|development|artificial intelligence|ai|cloud|"
     r"advertis\w+|demand|pricing|inflation|currency|interest rates?|liquidity|controls?|10-?k|"
     r"filings?|annual report|say|says|said|describes?|disclos\w+|report(?:ed|s)?|discuss\w*|"
-    r"explain\w*|mentions?)\b",
+    r"explain\w*|mentions?|sells?|owns?|make money|operates?)\b",
     re.IGNORECASE,
+)
+#: Asks for a quantity. With no figure this system knows, a keyword quote would supply some other one.
+_QUANTITY = re.compile(
+    r"\b(?:scores?|ratings?|rankings?|percentage|number of|count|average|how many)\b", re.IGNORECASE
 )
 _ASKS_WHO_OR_WHY = re.compile(r"^\W*(?:who|where|when|why)\b", re.IGNORECASE)
 UNSUPPORTED = (
     "I can look up reported figures, compare companies and quote their annual reports, but I can't "
     "tell which of those this question needs. I don't give opinions, ratings or forecasts. Try "
     "\"What was Apple's net income in 2024?\" or \"What risks did Nvidia disclose?\""
+)
+NO_SUCH_FIGURE = (
+    "I don't have that figure. I can calculate reported totals such as revenue, net income, cash flow, "
+    "assets, debt, margins and returns. The filing search page may find where a report mentions it."
 )
 NO_MARKET_DATA = (
     "Share prices and market values are not in annual reports, so I can't answer that here. I can "
@@ -226,6 +234,8 @@ class ToolRouterAgent:
         )
         if not numeric and not on_topic:
             return finish(UNSUPPORTED, abstained=True, abstain_reason="unsupported_request")
+        if not numeric and not analysis.metrics and _QUANTITY.search(question):
+            return finish(NO_SUCH_FIGURE, abstained=True, abstain_reason="unsupported_metric")
         if not numeric:
             return self._fallback(question).model_copy(update={"trace_id": trace_id})
         if analysis.metrics and analysis.tickers and _SEGMENT.search(question):
