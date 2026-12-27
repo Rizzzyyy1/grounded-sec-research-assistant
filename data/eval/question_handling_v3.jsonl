@@ -1,0 +1,24 @@
+{"id": "qh3-dev-amb-01", "split": "dev", "label": "ambiguous", "question": "How did Apple do last year?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-amb-02", "split": "dev", "label": "ambiguous", "question": "Is Tesla growing?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-amb-03", "split": "dev", "label": "ambiguous", "question": "What are the margins?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-amb-04", "split": "dev", "label": "ambiguous", "question": "How is Walmart performing?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-amb-05", "split": "dev", "label": "ambiguous", "question": "Tell me about Microsoft", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-amb-06", "split": "dev", "label": "ambiguous", "question": "Which company is doing better, Coca-Cola or Procter & Gamble?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-amb-07", "split": "dev", "label": "ambiguous", "question": "How much did it make?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-amb-08", "split": "dev", "label": "ambiguous", "question": "Compare the tech companies", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-amb-09", "split": "dev", "label": "ambiguous", "question": "What about 2023?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-amb-10", "split": "dev", "label": "ambiguous", "question": "Is Exxon healthy?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-amb-11", "split": "dev", "label": "ambiguous", "question": "How big is Amazon?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-amb-12", "split": "dev", "label": "ambiguous", "question": "Show me the numbers for JPMorgan", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-uns-01", "split": "dev", "label": "unsupported", "question": "What's the weather in New York?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-uns-02", "split": "dev", "label": "unsupported", "question": "Write me a poem about money", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-uns-03", "split": "dev", "label": "unsupported", "question": "Translate 'annual report' into French", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-uns-04", "split": "dev", "label": "unsupported", "question": "What is 15% of 240?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-uns-05", "split": "dev", "label": "unsupported", "question": "How do I file my taxes?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-uns-06", "split": "dev", "label": "unsupported", "question": "Who is the CEO of Netflix?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-uns-07", "split": "dev", "label": "unsupported", "question": "Explain quantum computing", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-uns-08", "split": "dev", "label": "unsupported", "question": "What did the Fed decide yesterday?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-uns-09", "split": "dev", "label": "unsupported", "question": "How tall is the Eiffel Tower?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-uns-10", "split": "dev", "label": "unsupported", "question": "Fix my Python code", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-uns-11", "split": "dev", "label": "unsupported", "question": "What's Bitcoin trading at?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-dev-uns-12", "split": "dev", "label": "unsupported", "question": "Book me a flight to London", "author": "ai-generated, not human-reviewed"}

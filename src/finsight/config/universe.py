@@ -6,6 +6,7 @@ one-line change and evaluation runs record exactly which universe they used.
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from typing import TypeVar
 
@@ -52,6 +53,13 @@ class CompanySpec(BaseModel):
         description="What a reader must know before using net income in caution_years.",
     )
     caution_years: tuple[int, ...] = ()
+    split_dates: tuple[date, ...] = Field(
+        default=(),
+        description=(
+            "Stock splits, as stated in the filings. Per-share values filed before one are not "
+            "comparable with values filed after it."
+        ),
+    )
 
     @property
     def all_names(self) -> tuple[str, ...]:

@@ -6,8 +6,10 @@ import hashlib
 import importlib.util
 import json
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import httpx
 import pytest
@@ -20,10 +22,14 @@ from finsight.core.schemas import Answer, FilingRef, FiscalPeriod, FormType
 from finsight.evaluation.grading import Grade, Verdict
 from finsight.evaluation.regrade import Regraded
 from finsight.indexing.sparse_index import SparseIndex
+from finsight.ingestion.edgar.cache import ResponseCache
+from finsight.ingestion.edgar.client import company_facts_url
+from finsight.ingestion.xbrl.concepts import METRICS
 from finsight.ingestion.xbrl.store import FactStore
 from finsight.processing.pipeline import read_chunks, write_chunks
 
 pytestmark = pytest.mark.unit
+CIKS = {"AAPL": "0000000001", "MSFT": "0000000002", "JPM": "0000000003"}
 LOCAL_PATH = "/Users/someone/finsight/data/raw/doc.htm"
 
 
@@ -45,12 +51,8 @@ def _source_facts(ctx: AgentContext, path: Path) -> None:
     with FactStore(path) as store:
         store._con.register("rows", rows)
         store._con.execute("INSERT INTO facts SELECT * FROM rows")
-        store._con.execute(
-            "INSERT INTO fact_versions SELECT ticker, metric, tag, unit, start_date, end_date, value, "
-            "form, filed, accession FROM rows WHERE NOT derived"
-        )
         for c in ctx.universe.companies:
-            store.upsert_company(c.ticker, cik="0000000001", name=c.name, sector=c.sector,
+            store.upsert_company(c.ticker, cik=CIKS.get(c.ticker, "0000000009"), name=c.name, sector=c.sector,
                                  fiscal_year_end=c.fiscal_year_end)  # fmt: skip
         for f in ctx.facts.filings().itertuples():
             ref = FilingRef(
@@ -60,6 +62,21 @@ def _source_facts(ctx: AgentContext, path: Path) -> None:
                 fiscal_period=FiscalPeriod(f.fiscal_period), primary_doc=f.primary_doc, url=f.url,
             )  # fmt: skip
             store.upsert_filing(ref, local_path=LOCAL_PATH)
+
+
+def _sec_facts(ctx: AgentContext) -> Callable[[str], dict[str, Any]]:
+    """The same figures as SEC company-facts JSON, one answer per CIK."""
+    tags = {spec.name: spec.tags[0] for spec in METRICS}
+    payloads: dict[str, dict[str, Any]] = {}
+    for f in ctx.facts.sql("SELECT * FROM facts").itertuples():
+        row = {"end": f"{f.end_date:%Y-%m-%d}", "val": f.value, "form": f.form,
+               "filed": f"{f.filed:%Y-%m-%d}", "accn": f.accession}  # fmt: skip
+        if f.period_type == "duration":
+            row["start"] = f"{f.start_date:%Y-%m-%d}"
+        empty = {"cik": 1, "facts": {"us-gaap": {}}}
+        gaap = payloads.setdefault(CIKS[f.ticker], empty)["facts"]["us-gaap"]
+        gaap.setdefault(tags[f.metric], {"units": {f.unit: []}})["units"][f.unit].append(row)
+    return payloads.__getitem__
 
 
 def _with_facts(ctx: AgentContext) -> Universe:
@@ -83,7 +100,7 @@ def demo_root(
     index.save(bundle / "bm25")
     _source_facts(ctx, tmp_path / "source.duckdb")
     bundle_script.export_facts(
-        tmp_path / "source.duckdb", bundle / "facts.duckdb", _with_facts(ctx)
+        tmp_path / "source.duckdb", bundle / "facts.duckdb", _with_facts(ctx), _sec_facts(ctx)
     )
     return root
 
@@ -100,7 +117,7 @@ def test_exported_facts_keep_the_data_but_not_local_paths(
     bundle_script.assert_nothing_private(demo_root / "demo_data")
 
 
-def test_a_wrong_stored_fact_is_corrected_from_the_reported_values(
+def test_a_wrong_stored_fact_is_corrected_from_the_sec_responses(
     ctx: AgentContext, tmp_path: Path, bundle_script: ModuleType
 ) -> None:
     """The working database may have been written by an older loader; the bundle must not copy it."""
@@ -108,10 +125,20 @@ def test_a_wrong_stored_fact_is_corrected_from_the_reported_values(
     with FactStore(tmp_path / "s.duckdb") as store:
         store._con.execute("UPDATE facts SET value = 1 WHERE ticker = 'AAPL'")
     universe = _with_facts(ctx)
-    bundle_script.export_facts(tmp_path / "s.duckdb", tmp_path / "out.duckdb", universe)
+    bundle_script.export_facts(
+        tmp_path / "s.duckdb", tmp_path / "out.duckdb", universe, _sec_facts(ctx)
+    )
     with FactStore(tmp_path / "out.duckdb") as out:
         fact = out.get_fact("AAPL", "revenue", 2024)
     assert fact is not None and fact.value == 391_035e6
+
+
+def test_a_missing_sec_response_stops_the_build(tmp_path: Path, bundle_script: ModuleType) -> None:
+    read = bundle_script.saved_sec_facts(tmp_path)
+    with pytest.raises(SystemExit, match="missing"):
+        read("0000320193")
+    ResponseCache(tmp_path).put(company_facts_url("0000320193"), b'{"cik": 320193}')
+    assert read("0000320193") == {"cik": 320193}
 
 
 def test_two_builds_have_the_same_content(demo_root: Path, bundle_script: ModuleType) -> None:

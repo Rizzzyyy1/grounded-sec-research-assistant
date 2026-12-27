@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+from datetime import date
 
 import pytest
 
@@ -68,7 +69,7 @@ def test_a_plain_comparison_uses_a_year_both_companies_have(router: ToolRouterAg
         ("What was Apple's revenue in 2030?", "tool_error"),
         ("What was Apple's stock price in 2024?", "not_in_filings"),
         ("What was Apple's customer satisfaction score in 2024?", "unsupported_metric"),
-        ("Will Apple's revenue grow next year?", "out_of_scope"),
+        ("Will Apple's revenue grow next year?", "unsupported_request"),
         ("Who won the world cup?", "unsupported_request"),
         ("Tell me a joke", "unsupported_request"),
     ],
@@ -105,3 +106,43 @@ def test_net_income_on_a_mixed_basis_carries_a_caution(ctx: AgentContext) -> Non
     assert "Caution: Not comparable." in ask((2024,), "What was Apple's net margin in 2024?")
     assert "Caution" not in ask((2024,), "What was Apple's revenue in 2024?")
     assert "Caution" not in ask((2022,), "What was Apple's net margin in 2024?")
+
+
+def test_per_share_growth_across_a_stock_split_is_refused(ctx: AgentContext) -> None:
+    for year, value in ((2022, 3.85), (2024, 1.19)):
+        ctx.facts._con.execute(
+            "INSERT INTO facts SELECT ticker, cik, 'eps_diluted', 'EarningsPerShareDiluted', ?, "
+            "'USD/shares', 'duration', start_date, end_date, fiscal_year, fiscal_period, form, filed, "
+            "accession, derived FROM facts WHERE ticker = 'AAPL' AND metric = 'revenue' "
+            "AND fiscal_year = ?",
+            [value, year],
+        )
+    companies = tuple(
+        c.model_copy(update={"split_dates": (date(2023, 6, 1),)}) for c in ctx.universe.companies
+    )
+    world = dataclasses.replace(ctx, universe=ctx.universe.model_copy(update={"companies": companies}))
+    router = ToolRouterAgent(world, lambda q: Answer(question=q, text="", model="rag"))
+    growth = router.answer("How did Apple's earnings per share change from 2022 to 2024?")
+    assert growth.abstained and "stock split" in growth.text and "%" not in growth.text
+    assert "before Apple's stock split" in router.answer("What was Apple's EPS in 2022?").text
+    assert "stock split" not in router.answer("What was Apple's EPS in 2024?").text
+
+
+@pytest.mark.parametrize(
+    "question", ["How is Apple performing?", "How did Apple do last year?", "Apple financial results"]
+)
+def test_a_general_question_about_one_company_shows_its_main_figures(
+    router: ToolRouterAgent, question: str
+) -> None:
+    a = router.answer(question)
+    assert "$391,035 million" in a.text and "four common ones" in a.text
+
+
+def test_a_text_question_without_a_company_asks_which_one(router: ToolRouterAgent) -> None:
+    a = router.answer("What are the main risk factors?")
+    assert a.abstain_reason == "needs_clarification" and "This demo covers" in a.text
+
+
+def test_refusals_say_the_right_thing(router: ToolRouterAgent) -> None:
+    assert "investment advice" in router.answer("Should I buy Apple?").text
+    assert "investment advice" not in router.answer("Write me a poem about money").text

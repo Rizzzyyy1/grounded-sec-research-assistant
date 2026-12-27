@@ -78,6 +78,10 @@ def pad_cik(cik: str | int) -> str:
     return f"{int(cik):010d}"
 
 
+def company_facts_url(cik: str) -> str:
+    return f"{DATA}/api/xbrl/companyfacts/CIK{pad_cik(cik)}.json"
+
+
 def document_url(cik: str | int, accession: str, primary_doc: str) -> str:
     """Canonical URL of a filing's primary document."""
     return f"{WWW}/Archives/edgar/data/{int(cik)}/{accession.replace('-', '')}/{primary_doc}"
@@ -208,9 +212,7 @@ class EdgarClient:
 
     def get_company_facts(self, cik: str) -> dict[str, Any]:
         """Every XBRL fact the company has ever reported."""
-        return self._get_json(
-            f"{DATA}/api/xbrl/companyfacts/CIK{pad_cik(cik)}.json", ttl_s=24 * _HOUR
-        )
+        return self._get_json(company_facts_url(cik), ttl_s=24 * _HOUR)
 
     def get_document(self, cik: str, accession: str, primary_doc: str) -> bytes:
         """A filing's primary document. Immutable once filed, so cached forever."""

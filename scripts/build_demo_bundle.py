@@ -4,7 +4,7 @@ Run from the repository root, after ``finsight ingest``, ``process`` and ``index
 
     python scripts/build_demo_bundle.py
 
-The fact database is rebuilt rather than copied, from the reported values it holds. The working copy
+The fact database is rebuilt from the saved SEC responses rather than copied. The working copy
 records where each filing was saved on the developer's machine, and clearing that column in a copy
 would leave the old bytes in the file. The build stops if a local path, a personal email address or a key-like string is left
 anywhere, including inside the compressed Parquet and DuckDB files.
@@ -17,7 +17,8 @@ import hashlib
 import json
 import re
 import shutil
-from datetime import UTC, date, datetime
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -28,14 +29,10 @@ from finsight.config.universe import Universe, load_universe
 from finsight.core.schemas import FilingRef
 from finsight.evaluation.datasets import load_gold
 from finsight.evaluation.regrade import Regraded, counts, regrade_run
+from finsight.ingestion.edgar.cache import ResponseCache
+from finsight.ingestion.edgar.client import company_facts_url
 from finsight.ingestion.pipeline import HISTORY_YEARS
-from finsight.ingestion.xbrl.facts import (
-    ParsedFacts,
-    RawFact,
-    latest_versions,
-    normalize,
-    resolve_metrics,
-)
+from finsight.ingestion.xbrl.facts import ParsedFacts, parse_company_facts
 from finsight.ingestion.xbrl.store import FactStore
 from finsight.processing.pipeline import read_chunks, write_chunks
 from finsight.retrieval.query_analysis import QueryAnalyzer
@@ -49,11 +46,27 @@ _PRIVATE = {
 _EMAIL = re.compile(rb"[A-Za-z0-9._%+-]+@(?:gmail|outlook|hotmail|yahoo|icloud|stonybrook)\.\w+")
 
 
-def export_facts(source: Path, target: Path, universe: Universe) -> dict[str, int]:
-    """Rebuild the annual and quarterly facts from every value the SEC filings reported.
+def saved_sec_facts(cache: Path) -> Callable[[str], dict[str, Any]]:
+    """Reads SEC company facts from the responses saved at ingestion. Never downloads."""
 
-    The source's own ``facts`` table is not copied, because it was made by whichever version of the
-    loader last ran. Restatement history, which the demo does not use, is left out.
+    def read(cik: str) -> dict[str, Any]:
+        entry = ResponseCache(cache).get(company_facts_url(cik))
+        if entry is None:
+            raise SystemExit(f"the saved SEC response for CIK {cik} is missing from {cache}")
+        payload: dict[str, Any] = json.loads(entry.body)
+        return payload
+
+    return read
+
+
+def export_facts(
+    source: Path, target: Path, universe: Universe, sec_facts: Callable[[str], dict[str, Any]]
+) -> dict[str, int]:
+    """Parse the facts again from the SEC's own responses.
+
+    The source's ``facts`` table is not copied, because it was made by whichever version of the
+    loader last ran. Only its filing catalogue is, without local paths. Restatement history, which
+    the demo does not use, is left out.
     """
     target.unlink(missing_ok=True)
     first_year = min(universe.fiscal_years) - HISTORY_YEARS
@@ -61,25 +74,15 @@ def export_facts(source: Path, target: Path, universe: Universe) -> dict[str, in
     try:
         with FactStore(target) as new:
             for c in universe.companies:
-                rows = old.execute(
-                    "SELECT metric, tag, unit, start_date, end_date, value, form, filed, accession "
-                    "FROM fact_versions WHERE ticker = ?",
-                    [c.ticker],
-                ).fetchall()
-                raw = [
-                    RawFact(m, tag, unit, _date(start), date.fromisoformat(str(end)), value, form,
-                            date.fromisoformat(str(filed)), accession)
-                    for m, tag, unit, start, end, value, form, filed, accession in rows
-                ]  # fmt: skip
-                cik = old.execute("SELECT cik FROM companies WHERE ticker = ?", [c.ticker]).fetchone()
-                if not raw or cik is None:
-                    raise SystemExit(f"no reported values for {c.ticker} in {source}")
-                facts = normalize(
-                    resolve_metrics(latest_versions(raw)), ticker=c.ticker, cik=cik[0],
-                    fiscal_year_end=c.fiscal_year_end, min_fiscal_year=first_year,
+                row = old.execute("SELECT cik FROM companies WHERE ticker = ?", [c.ticker]).fetchone()
+                if row is None:
+                    raise SystemExit(f"{c.ticker} is not in {source}")
+                parsed = parse_company_facts(
+                    sec_facts(row[0]), ticker=c.ticker, fiscal_year_end=c.fiscal_year_end,
+                    min_fiscal_year=first_year,
                 )  # fmt: skip
-                new.replace_company_facts(c.ticker, ParsedFacts(facts=facts, versions=[]))
-                new.upsert_company(c.ticker, cik=cik[0], name=c.name, sector=c.sector,
+                new.replace_company_facts(c.ticker, ParsedFacts(facts=parsed.facts, versions=[]))
+                new.upsert_company(c.ticker, cik=row[0], name=c.name, sector=c.sector,
                                    fiscal_year_end=c.fiscal_year_end)  # fmt: skip
             columns = "ticker, cik, company, form, accession, filed, period_of_report, fiscal_year, "
             columns += "fiscal_period, primary_doc, url, sha256, size_bytes"
@@ -94,10 +97,6 @@ def export_facts(source: Path, target: Path, universe: Universe) -> dict[str, in
             return {t: new.count(t) for t in ("facts", "companies", "filings")}
     finally:
         old.close()
-
-
-def _date(value: object) -> date | None:
-    return None if value is None else date.fromisoformat(str(value))
 
 
 def export_chunks(source: Path, target: Path) -> int:
@@ -195,10 +194,12 @@ def write_manifest(out: Path, rows: dict[str, int]) -> None:
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
 
-def build(settings: Settings, run: str, out: Path) -> dict[str, int]:
+def build(settings: Settings, run: str, out: Path, sec_cache: Path) -> dict[str, int]:
     out.mkdir(parents=True, exist_ok=True)
     universe = load_universe(settings.configs_dir / "universe.yaml")
-    rows = export_facts(settings.fact_db_path, out / "facts.duckdb", universe)
+    rows = export_facts(
+        settings.fact_db_path, out / "facts.duckdb", universe, saved_sec_facts(sec_cache)
+    )
     rows["passages"] = export_chunks(settings.processed_dir / "chunks.parquet", out / "chunks.parquet")
     shutil.copytree(settings.index_dir / "bm25", out / "bm25", dirs_exist_ok=True)
 
@@ -219,9 +220,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", default=DEFAULT_RUN, help="run folder under reports/runs/")
     parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--sec-cache", type=Path, help="saved SEC responses (data/raw/http_cache)")
     args = parser.parse_args()
     out: Path = args.out
-    rows = build(get_settings(), args.run, out)
+    settings = get_settings()
+    rows = build(settings, args.run, out, args.sec_cache or settings.raw_dir / "http_cache")
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
     print(f"wrote {out}/ ({size / 1e6:.0f} MB): {rows}")
     print("privacy check passed: no local paths, personal email addresses or keys")

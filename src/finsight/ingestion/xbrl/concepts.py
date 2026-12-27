@@ -109,6 +109,8 @@ METRICS: tuple[MetricSpec, ...] = (
         "research_and_development",
         "R&D expense",
         "income",
+        # J&J's reported line. Its ResearchAndDevelopmentExpense tag holds only acquired projects.
+        "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost",
         "ResearchAndDevelopmentExpense",
         na=_BANK_NA,
     ),

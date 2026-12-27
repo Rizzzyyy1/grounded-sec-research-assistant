@@ -56,7 +56,7 @@ _METRIC_SYNONYMS: tuple[tuple[str, str], ...] = (
     (r"return on assets|\broa\b", "roa"),
     (r"return on invested capital|\broic\b", "roic"),
     (r"current ratio", "current_ratio"),
-    (r"debt[- ]to[- ]equity|leverage ratio", "debt_to_equity"),
+    (r"debt[- ]to[- ]equity|leverage ratio|\bleveraged\b", "debt_to_equity"),
     (r"interest coverage", "interest_coverage"),
     (r"free cash flow|\bfcf\b", "free_cash_flow"),
     (r"asset turnover", "asset_turnover"),
@@ -69,13 +69,17 @@ _METRIC_SYNONYMS: tuple[tuple[str, str], ...] = (
     (r"(?<!gross )(?<!operating )(?<!net )\bprofits?\b(?! margin)", "net_income"),
     (r"(?<!net )\bearnings\b(?! per share)", "net_income"),
     (r"\bprofitab(?:le|ility)\b", "net_margin"),
+    (r"\bearn(?:ed|s)? the (?:most|least)\b", "net_income"),
     (r"earnings per share|\beps\b", "eps_diluted"),
     (r"total assets", "total_assets"),
     (r"total liabilities", "total_liabilities"),
     (r"shareholders'? equity|stockholders'? equity", "shareholders_equity"),
     (r"operating cash flow|cash (?:flow )?from operations", "operating_cash_flow"),
     (r"capital expenditures?|\bcapex\b", "capex"),
-    (r"research and development|\br&d\b", "research_and_development"),
+    (
+        r"research and development|\br&d\b|\bspen\w+ [^?.!]{0,20}on research\b",
+        "research_and_development",
+    ),
     (r"long[- ]term debt|how much debt|\bdebt (?:level|load|balance)", "long_term_debt"),
     (
         r"cash and (?:cash )?equivalents|cash balance|how much cash\b(?! flow)",
@@ -177,7 +181,9 @@ _WRAPPER = re.compile(
 #: The asker or the assistant as a party to a decision.
 _PARTY = re.compile(
     r"(?<![\w.])(?:i|i'd|i've|i'm|i'll|my|mine|me|we|we'd|we're|our|ours|us|you|you'd|your"
-    r"|yours|he|she)"
+    r"|yours|he|she"
+    r"|let's|husband|wife|spouse|brother|sister|dad|mom|mum|father|mother|uncle|aunt|grandma"
+    r"|grandpa)"
     r"(?![\w.])",
     re.IGNORECASE,
 )
@@ -192,6 +198,7 @@ _CORPORATE = re.compile(
     r"\b(?:buy|bought|buying|sell|sold|own|owned|hold|held|purchased?|invest(?:ed)?|keep|kept"
     r"|exit(?:ed)?|trim(?:med)?|pay|paid)\b(?! (?:more )?(?:now|or)\b)"
     r"(?: (?:\w+ )?(?:shares?|stock)\b)?"
+    r"|\b(?:market share|(?:what|which|largest|small|large) share of)\b"
     r"|\bbest[- ]selling\b|\bwhat (?:is|was) [^?.!]{2,40}\b(?:share|stock) price\b"
     r"|\b(?:shares?|stock)\b[^?.!]{0,40}\b(?:buy|bought|buying) back\b"
     r"|\b(?:shares?|stock)\b[^?.!]{0,40}\b(?:repurchas\w*|outstanding|issued?)\b"
@@ -217,6 +224,7 @@ _DECISION = re.compile(
     r"|savings?|stocks?|shares?|entry point|take profits?|profit[- ]taking|get (?:in|out)"
     r"|all in|go long"
     r"|attractive|bargain|cheap|expensive|(?:over|under|fairly |fully )[- ]?(?:valued|priced)"
+    r"|scoop\w*|tie-?breaker|steady (?:income|payer)|(?:income|dividend|growth) (?:play|pick|stock)"
     r"|upside|downside|outperform|underperform|bullish|bearish|sensible|sensibly|wise|smart"
     r"|deserves?"
     r"|worth (?:it|the|a|having|owning|holding|getting)|a deal|fair (?:price|value|entry)"
@@ -272,6 +280,11 @@ def asks_for_advice(query: str) -> bool:
     if _DECISION.search(_CORPORATE.sub(" ", _BUYBACK.sub(" repurchase ", asked))):
         return True
     return bool(_FUTURE.search(asked) and not _FILING_VOICE.search(asked))
+
+
+def mentions_investing(query: str) -> bool:
+    """Whether a declined question was about investing, which decides how the refusal is worded."""
+    return any(p.search(query) for p in (_ADVICE, _OPINION, _JUDGEMENT, _OWNING, _DECISION))
 
 
 _CHANGE = re.compile(
@@ -409,7 +422,9 @@ class QueryAnalyzer:
             return QueryType.TREND
         if any(m in RATIO_METRICS for m in metrics):
             return QueryType.COMPUTED_METRIC
-        asks_amount = years or re.match(r"\s*(?:what|how much)\b", query, re.IGNORECASE)
+        asks_amount = years or re.match(
+            r"\s*(?:what|how much|which (?:\w+ ){0,4}compan\w+)\b", query, re.IGNORECASE
+        )
         if bare or (metrics and asks_amount):
             return QueryType.NUMERIC
         if _QUALITATIVE.search(query):

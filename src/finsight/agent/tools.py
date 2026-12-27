@@ -444,6 +444,14 @@ def compute_growth(ctx: AgentContext, args: Mapping[str, Any]) -> ToolOutput:
     if first >= last:
         raise ToolError("start_year must be before end_year")
     start, end = _value_for(ctx, ticker, name, first), _value_for(ctx, ticker, name, last)
+    if name == "eps_diluted":
+        filed = [_need(ctx, ticker, name, year).filed for year in (first, last)]
+        for split in ctx.universe.company(ticker).split_dates:
+            if filed[0] < split <= filed[1]:
+                raise ToolError(
+                    f"{ticker}'s earnings per share for fiscal {first} and {last} are on different "
+                    f"bases because of the stock split of {split.isoformat()}. Compare net income instead"
+                )
     change = measure_change(start.value, end.value, last - first)
     payload: dict[str, Any] = {
         "ticker": ticker, "metric": name, "label": end.label,

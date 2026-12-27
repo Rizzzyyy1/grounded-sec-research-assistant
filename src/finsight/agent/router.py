@@ -44,6 +44,7 @@ from finsight.core.schemas import (
 from finsight.generation.citations import to_citations
 from finsight.generation.prompts import DECLINE_ADVICE
 from finsight.generation.verification import unverified_numbers
+from finsight.retrieval.query_analysis import mentions_investing
 
 ROUTER_VERSION = "router-v2"
 _NUMERIC_TYPES = {
@@ -131,6 +132,16 @@ NO_MARKET_DATA = (
 )
 
 
+#: "How is Walmart performing?" names no figure but plainly wants the main ones.
+_PERFORMANCE = re.compile(
+    r"\bhow (?:did|is|has|was|are|were|have)\b[^?.!]*\b(?:do|doing|done|perform\w*|growing|going)\b"
+    r"|\bis [^?.!]{2,30} growing\b|\bhow (?:big|large) (?:is|was)\b|\b(?:the|key|main) numbers\b"
+    r"|\bfinancial (?:results?|performance|position|summary|overview|picture|snapshot)\b"
+    r"|\bfinancials\b|^\W*tell me about [\w&.' ]{2,30}\??\s*$",
+    re.IGNORECASE,
+)
+
+
 class _Clarify(Exception):
     """The question needs one more detail; the message says which."""
 
@@ -212,7 +223,7 @@ class ToolRouterAgent:
         self._ctx, self._analyzer, self._fallback = ctx, analyzer, fallback
 
     # ------------------------------------------------------------------ public
-    def answer(self, question: str) -> Answer:  # noqa: PLR0911 - guard clauses, then the route
+    def answer(self, question: str) -> Answer:
         started, trace_id = time.perf_counter(), bind_trace_id()
         analysis = self._analyzer.analyze(question)
         run = _Run(dataclasses.replace(self._ctx, registry=SourceRegistry()))
@@ -224,18 +235,16 @@ class ToolRouterAgent:
                 trace_id=trace_id, latency_ms=(time.perf_counter() - started) * 1000, **kw,
             )  # fmt: skip
 
-        if analysis.query_type is QueryType.OUT_OF_SCOPE:
-            return finish(DECLINE_ADVICE, abstained=True, abstain_reason="out_of_scope")
-        if _MARKET_DATA.search(question) and not _MARKET_DATA_IN_FILINGS.search(question):
-            return finish(NO_MARKET_DATA, abstained=True, abstain_reason="not_in_filings")
-        numeric = analysis.query_type in _NUMERIC_TYPES and not self._is_about_text(analysis)
-        on_topic = _FILING_TOPIC.search(question) or (
-            analysis.tickers and _ASKS_WHO_OR_WHY.search(question)
+        summary = bool(
+            analysis.tickers and not analysis.metrics and _PERFORMANCE.search(question)
+            and not _SEGMENT.search(question)
+        )  # fmt: skip
+        numeric = summary or (
+            analysis.query_type in _NUMERIC_TYPES and not self._is_about_text(analysis)
         )
-        if not numeric and not on_topic:
-            return finish(UNSUPPORTED, abstained=True, abstain_reason="unsupported_request")
-        if not numeric and not analysis.metrics and _QUANTITY.search(question):
-            return finish(NO_SUCH_FIGURE, abstained=True, abstain_reason="unsupported_metric")
+        if refusal := self._refuse(analysis, numeric=numeric):
+            text, reason = refusal
+            return finish(text, abstained=True, abstain_reason=reason)
         if not numeric:
             return self._fallback(question).model_copy(update={"trace_id": trace_id})
         if analysis.metrics and analysis.tickers and _SEGMENT.search(question):
@@ -244,7 +253,10 @@ class ToolRouterAgent:
             return quoted.model_copy(update={"trace_id": trace_id, "text": text})
 
         try:
-            text = self._route(analysis, run)
+            if summary and len(analysis.tickers) == 1 and _GROWTH.search(question):
+                text = self._growth(analysis, run, analysis.tickers[0], "revenue")
+            else:
+                text = self._overview(analysis, run) if summary else self._route(analysis, run)
         except _Clarify as exc:
             return finish(str(exc), abstained=True, abstain_reason="needs_clarification")
         except ToolError as exc:
@@ -257,7 +269,48 @@ class ToolRouterAgent:
             years = {c.fiscal_year for c in cited if c.ticker == ticker}
             if company.caution and years & set(company.caution_years):
                 run.notes.append(f"Caution: {company.caution}")
+        self._note_splits(run, cited)
         return finish("\n\n".join([text, *run.notes]), citations=cited, warnings=warnings)
+
+    def _refuse(  # noqa: PLR0911 - one early return per kind of refusal
+        self, a: QueryAnalysis, *, numeric: bool
+    ) -> tuple[str, str] | None:
+        """The refusal and its reason, or None for a question this system can try to answer."""
+        question = a.query
+        if a.query_type is QueryType.OUT_OF_SCOPE:
+            if mentions_investing(question):
+                return DECLINE_ADVICE, "out_of_scope"
+            return UNSUPPORTED, "unsupported_request"
+        if _MARKET_DATA.search(question) and not _MARKET_DATA_IN_FILINGS.search(question):
+            return NO_MARKET_DATA, "not_in_filings"
+        if numeric:
+            return None
+        if not _FILING_TOPIC.search(question) and not (
+            a.tickers and _ASKS_WHO_OR_WHY.search(question)
+        ):
+            return UNSUPPORTED, "unsupported_request"
+        if not a.metrics and _QUANTITY.search(question):
+            return NO_SUCH_FIGURE, "unsupported_metric"
+        if not a.tickers:
+            # Without a company the search would quote whichever filing happens to share a word.
+            return self._ask_for_company(a), "needs_clarification"
+        return None
+
+    def _note_splits(self, run: _Run, cited: tuple[Citation, ...]) -> None:
+        """Per-share values are shown as filed, so say when a later split changed their basis."""
+        for c in cited:
+            if c.metric != "eps_diluted" or c.fiscal_year is None:
+                continue
+            with run.ctx.db_lock:
+                fact = run.ctx.facts.get_fact(c.ticker, c.metric, c.fiscal_year)
+            later = [
+                s for s in run.ctx.universe.company(c.ticker).split_dates if fact and s > fact.filed
+            ]
+            if later:
+                run.notes.append(
+                    f"Caution: this per-share figure is as filed, before {run.company(c.ticker)}'s stock "
+                    f"split of {later[0].day} {later[0]:%B %Y}. Later figures are not comparable."
+                )
 
     # ------------------------------------------------------------------ routing
     def _is_about_text(self, a: QueryAnalysis) -> bool:
@@ -429,6 +482,9 @@ class ToolRouterAgent:
         if not shared:
             raise ToolError(f"no fiscal year has {_words(metric)} for these companies")
         year = max(shared)
+        if len(tickers) == 1:
+            run.assume_latest(tickers[0], year)
+            return year
         run.notes.append(
             f"No year was given, so this uses fiscal {year}, the latest year these companies share "
             "in this dataset. Newer filings may exist."
@@ -520,7 +576,7 @@ class ToolRouterAgent:
                 else:
                     v = p["values"][0]
                     cells.append(_cited(v["formatted"], v["source_id"] and f"[{v['source_id']}]"))
-            lines.append(f"| {label} | {' | '.join(cells)} |")
+            lines.append(f"| {label[0].upper()}{label[1:]} | {' | '.join(cells)} |")
         run.notes.append("You didn't name a figure, so this shows four common ones.")
         self._note_year_ends(run, tickers, year)
         return "\n".join(lines)

@@ -342,3 +342,15 @@ def test_52_and_53_week_years_are_still_fiscal_years(
     start: str, end: str, fye: str, year: int
 ) -> None:
     assert find(parse(row(REV, end, 1, start=start), fye=fye), "revenue", year) is not None
+
+
+def test_reported_research_spending_is_preferred_to_acquired_projects() -> None:
+    """J&J tags its R&D line one way and small acquired projects as ResearchAndDevelopmentExpense."""
+    period = {"start": "2024-12-30", "filed": "2026-02-11"}
+    parsed = parse(
+        row("ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost", "2025-12-28", 14_665, **period),
+        row("ResearchAndDevelopmentExpense", "2025-12-28", 109, **period),
+        fye="12-31",
+    )
+    fact = find(parsed, "research_and_development", 2025)
+    assert fact is not None and fact.value == 14_665
