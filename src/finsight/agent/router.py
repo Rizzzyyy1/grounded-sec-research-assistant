@@ -22,6 +22,7 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 from finsight.agent.tools import (
@@ -30,6 +31,7 @@ from finsight.agent.tools import (
     ToolError,
     available_years,
     dispatch,
+    money,
 )
 from finsight.analytics.ratios import RATIOS
 from finsight.core.logging import bind_trace_id
@@ -44,6 +46,7 @@ from finsight.core.schemas import (
 from finsight.generation.citations import to_citations
 from finsight.generation.prompts import DECLINE_ADVICE
 from finsight.generation.verification import unverified_numbers
+from finsight.ingestion.xbrl.concepts import CANONICAL_METRICS
 from finsight.retrieval.query_analysis import mentions_investing
 
 ROUTER_VERSION = "router-v2"
@@ -54,7 +57,20 @@ _MAX_METRICS = 4
 #: Shown when a comparison names companies but no figure; the answer lists what it chose.
 _OVERVIEW = ("revenue", "net_income", "operating_margin", "net_margin")
 
-_GROWTH = re.compile(r"\b(?:gr[eo]w\w*|cagr|increase[ds]?|rise|rose|declin\w+)\b", re.IGNORECASE)
+_GROWTH = re.compile(
+    r"\b(?:gr[eo]w\w*|cagr|increase[ds]?|rise|rose|declin\w+|(?:go|went) (?:up|down)|up or down)\b",
+    re.IGNORECASE,
+)
+#: "for the last three years", "each year": every value is wanted, not one or a growth rate.
+_EACH_YEAR = re.compile(
+    r"\b(?:last|past|previous) (\w+) (?:fiscal |financial )?years\b|\b(?:each|every|by) year\b", re.IGNORECASE
+)  # fmt: skip
+_EXTREME = re.compile(r"\b(?:lowest|highest|best|worst|peak|record|smallest|largest)\b", re.IGNORECASE)
+_NUMBER_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5}
+_DIFFERENCE = re.compile(
+    r"\bhow much (?:bigger|higher|larger|greater|more|smaller|lower|less)\b|\bdifference\b|\bgap\b",
+    re.IGNORECASE,
+)
 _ANNUALISED = re.compile(
     r"\b(?:cagr|compound|annuali[sz]ed|per year|a year|average annual)\b", re.IGNORECASE
 )
@@ -88,7 +104,7 @@ _FILLER = re.compile(
 _SEGMENT = re.compile(
     r"\b(?:segments?|divisions?|products?|regions?|iphones?|ipads?|mac|services|cloud|aws|azure|office|"
     r"advertising|youtube|data cent(?:er|re)s?|gaming|automotive|china|europe|americas|asia|"
-    r"international|domestic|online|e-?commerce|subscriptions?|sam's club)\b",
+    r"international|domestic|outside|overseas|abroad|foreign|(?:share|percentage|proportion) of|online|e-?commerce|subscriptions?|sam's club)\b",
     re.IGNORECASE,
 )
 SEGMENT_NOTE = (
@@ -296,20 +312,25 @@ class ToolRouterAgent:
             return self._ask_for_company(a), "needs_clarification"
         return None
 
+    @staticmethod
+    def _later_splits(run: _Run, ticker: str, year: int) -> list[date]:
+        """Stock splits after the filing a year's earnings per share come from."""
+        with run.ctx.db_lock:
+            fact = run.ctx.facts.get_fact(ticker, "eps_diluted", year)
+        splits = run.ctx.universe.company(ticker).split_dates
+        return [s for s in splits if fact and s > fact.filed]
+
     def _note_splits(self, run: _Run, cited: tuple[Citation, ...]) -> None:
         """Per-share values are shown as filed, so say when a later split changed their basis."""
         for c in cited:
             if c.metric != "eps_diluted" or c.fiscal_year is None:
                 continue
-            with run.ctx.db_lock:
-                fact = run.ctx.facts.get_fact(c.ticker, c.metric, c.fiscal_year)
-            later = [
-                s for s in run.ctx.universe.company(c.ticker).split_dates if fact and s > fact.filed
-            ]
+            later = self._later_splits(run, c.ticker, c.fiscal_year)
             if later:
                 run.notes.append(
-                    f"Caution: this per-share figure is as filed, before {run.company(c.ticker)}'s stock "
-                    f"split of {later[0].day} {later[0]:%B %Y}. Later figures are not comparable."
+                    f"Caution: the fiscal {c.fiscal_year} per-share figure is as filed, before "
+                    f"{run.company(c.ticker)}'s stock split of {later[0].day} {later[0]:%B %Y}. It is not "
+                    "comparable with later years."
                 )
 
     # ------------------------------------------------------------------ routing
@@ -351,11 +372,60 @@ class ToolRouterAgent:
             raise _Clarify("Which figure would you like? For example revenue, net income or operating margin.")  # fmt: skip
         if len(a.metrics) > _MAX_METRICS:
             run.notes.append(f"Only the first {_MAX_METRICS} figures are shown.")
+        if _EACH_YEAR.search(a.query) or (_EXTREME.search(a.query) and len(a.fiscal_years) != 1) or (
+            _EXTREME.search(a.query) and _SINCE.search(a.query)
+        ):
+            return "\n\n".join(self._by_year(a, run, ticker, m) for m in metrics)
         trend = a.query_type is QueryType.TREND or len(a.fiscal_years) >= 2
         if a.query_type is not QueryType.TREND and _GROWTH.search(a.query):
             trend = True
         show = self._growth if trend else self._value
         return "\n\n".join(show(a, run, ticker, m) for m in metrics)
+
+    def _by_year(self, a: QueryAnalysis, run: _Run, ticker: str, metric: str) -> str:
+        """One metric for several years, leading with the extreme one when the question asks for it."""
+        years = run.years(ticker, metric)
+        if a.fiscal_years:
+            last = years[-1] if len(a.fiscal_years) == 1 else a.fiscal_years[-1]
+            years = [y for y in years if a.fiscal_years[0] <= y <= last]
+        elif (m := _EACH_YEAR.search(a.query)) and m[1]:
+            word = m[1].lower()
+            count = int(word) if word.isdigit() else _NUMBER_WORDS.get(word, len(years))
+            years = years[-count:] if count else years
+        if not years:
+            raise ToolError(f"it has no {_words(metric)} for those years")
+        found: list[tuple[int, float, str]] = []
+        label = _words(metric)
+        if metric in RATIOS:
+            for year in years:
+                p = run.call("compute_ratio", {"ticker": ticker, "ratio": metric, "fiscal_year": year})
+                label = p["label"]
+                found.append((year, p["value"], _cited(p["formatted"], p["cite_as"])))
+        else:
+            p = run.call("get_financial_metric",
+                         {"ticker": ticker, "metric": metric, "fiscal_years": years})  # fmt: skip
+            label = p["label"]
+            found = [
+                (v["fiscal_year"], v["value"],
+                 _cited(v["formatted"], v["source_id"] and f"[{v['source_id']}]"))
+                for v in sorted(p["values"], key=lambda v: v["fiscal_year"])
+            ]  # fmt: skip
+        name = run.company(ticker)
+        lines = [f"| Fiscal year | {name} {_lower(label)} |", "|---|---|"]
+        lines += [f"| {year} | {shown} |" for year, _value, shown in found]
+        run.notes.append(f"This dataset covers fiscal {run.years(ticker, metric)[0]} to "
+                         f"{run.years(ticker, metric)[-1]}. Newer filings may exist.")  # fmt: skip
+        if not _EXTREME.search(a.query):
+            return "\n".join(lines)
+        if metric == "eps_diluted" and any(self._later_splits(run, ticker, y) for y in years):
+            raise ToolError(
+                f"{name}'s stock split puts its earnings per share for these years on different bases, "
+                "so they can't be ranked. Net income can"
+            )
+        low = bool(_LOWEST.search(a.query))
+        year, _value, shown = (min if low else max)(found, key=lambda f: f[1])
+        lead = f"{name}'s {'lowest' if low else 'highest'} {_lower(label)} from fiscal {years[0]} to {years[-1]}"
+        return f"{lead} was {shown}, in fiscal {year}.\n\n" + "\n".join(lines)
 
     def _coverage(self) -> str:
         names = [c.aliases[0] if c.aliases else c.name for c in self._ctx.universe.companies]
@@ -507,6 +577,10 @@ class ToolRouterAgent:
             )
             text = (f"{run.company(best['ticker'])} had the {word} {_lower(p['label'])} in fiscal {year}: "
                     f"{_cited(best['formatted'], best['cite_as'])} (versus {rest}).")  # fmt: skip
+            if len(rows) == 2 and metric in CANONICAL_METRICS and _DIFFERENCE.search(a.query):
+                gap = money(rows[0]["value"] - rows[1]["value"], CANONICAL_METRICS[metric].unit)
+                run.evidence.append(gap)
+                text += f" The difference is {gap}."
             parts.append(text + self._left_out(run, p["skipped"]))
             self._note_year_ends(run, [r["ticker"] for r in rows], year)
         return "\n\n".join(dict.fromkeys(parts))

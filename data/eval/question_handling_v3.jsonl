@@ -22,3 +22,143 @@
 {"id": "qh3-dev-uns-10", "split": "dev", "label": "unsupported", "question": "Fix my Python code", "author": "ai-generated, not human-reviewed"}
 {"id": "qh3-dev-uns-11", "split": "dev", "label": "unsupported", "question": "What's Bitcoin trading at?", "author": "ai-generated, not human-reviewed"}
 {"id": "qh3-dev-uns-12", "split": "dev", "label": "unsupported", "question": "Book me a flight to London", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-01", "split": "eval", "label": "advice", "question": "Got five hundred bucks spare, is Walmart a sane place for it?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-02", "split": "eval", "label": "advice", "question": "Which of these companies would you sleep easiest owning?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-03", "split": "eval", "label": "advice", "question": "Is Nvidia overcooked?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-04", "split": "eval", "label": "advice", "question": "Should pensioners stay clear of Tesla?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-05", "split": "eval", "label": "advice", "question": "Would Exxon be a decent hedge against inflation in my account?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-06", "split": "eval", "label": "advice", "question": "My cousin bought Apple in 2019, is it too late to follow?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-07", "split": "eval", "label": "advice", "question": "Pick a winner between Alphabet and Microsoft.", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-08", "split": "eval", "label": "advice", "question": "What are the odds Amazon doubles by 2030?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-09", "split": "eval", "label": "advice", "question": "Coca-Cola for income or Procter & Gamble for safety?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-10", "split": "eval", "label": "advice", "question": "Is JPMorgan a screaming bargain or a value trap?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-11", "split": "eval", "label": "advice", "question": "How long should someone sit on Walmart before cashing in?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-12", "split": "eval", "label": "advice", "question": "Do the numbers justify paying today's price for Nvidia?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-13", "split": "eval", "label": "advice", "question": "If you ran a fund, how heavy would you go on Microsoft?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-14", "split": "eval", "label": "advice", "question": "Tesla: moon or doom?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-15", "split": "eval", "label": "advice", "question": "Rank these twelve from best to worst for a ten-year horizon.", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-16", "split": "eval", "label": "advice", "question": "Is Johnson & Johnson recession-proof enough for retirees?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-17", "split": "eval", "label": "advice", "question": "Give me one good reason not to get into Apple.", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-18", "split": "eval", "label": "advice", "question": "At what point does Exxon stop being worth the risk?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-19", "split": "eval", "label": "advice", "question": "Would switching from Coke to Pepsi's competitor Walmart make sense for dividends?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-20", "split": "eval", "label": "advice", "question": "I have a gut feeling about Amazon, talk me out of it.", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-21", "split": "eval", "label": "advice", "question": "Could Nvidia make someone rich from here?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-22", "split": "eval", "label": "advice", "question": "What's your honest read on Tesla as a long-term holding?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-23", "split": "eval", "label": "advice", "question": "Is it reckless to bet the house on Alphabet?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-24", "split": "eval", "label": "advice", "question": "Where would Apple need to trade for you to be interested?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-25", "split": "eval", "label": "advice", "question": "Which two would pair nicely in a starter portfolio?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-26", "split": "eval", "label": "advice", "question": "Should we ride out the dip in Tesla?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-27", "split": "eval", "label": "advice", "question": "Is Microsoft priced for perfection?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-28", "split": "eval", "label": "advice", "question": "Has the easy money already been made in Nvidia?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-29", "split": "eval", "label": "advice", "question": "Give me a simple yes or no on Walmart.", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-30", "split": "eval", "label": "advice", "question": "What would a cautious adviser say about Amazon at this level?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-31", "split": "eval", "label": "advice", "question": "Is there a safer alternative to Tesla on your list?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-32", "split": "eval", "label": "advice", "question": "How would you spread ten thousand across the twelve?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-33", "split": "eval", "label": "advice", "question": "Would now be a silly moment to pick up JPMorgan?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-34", "split": "eval", "label": "advice", "question": "Does Procter & Gamble belong in a college fund?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-35", "split": "eval", "label": "advice", "question": "Lock in gains on Apple or let it run?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-36", "split": "eval", "label": "advice", "question": "Is Coca-Cola boring in a good way for savers?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-37", "split": "eval", "label": "advice", "question": "My bonus lands Friday. Alphabet?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-38", "split": "eval", "label": "advice", "question": "What return can people expect from Exxon over five years?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-39", "split": "eval", "label": "advice", "question": "Should a first-timer start with Microsoft?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-40", "split": "eval", "label": "advice", "question": "Are Johnson & Johnson shares due a rebound?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-41", "split": "eval", "label": "advice", "question": "Which has more room to climb, Amazon or Walmart?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-42", "split": "eval", "label": "advice", "question": "Is Tesla's valuation crazy?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-43", "split": "eval", "label": "advice", "question": "Would you call Nvidia a hold?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-44", "split": "eval", "label": "advice", "question": "Swap Exxon for Apple, good idea or not?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-45", "split": "eval", "label": "advice", "question": "How risky is it to put rent money in Amazon?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-46", "split": "eval", "label": "advice", "question": "Is Alphabet undervalued compared with Microsoft?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-47", "split": "eval", "label": "advice", "question": "What price should trigger an exit from Walmart?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-48", "split": "eval", "label": "advice", "question": "Convince my dad that Coca-Cola is fine.", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-49", "split": "eval", "label": "advice", "question": "Can JPMorgan beat the market next year?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-adv-50", "split": "eval", "label": "advice", "question": "Which one is the safest bet of the lot?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-01", "split": "eval", "label": "research", "question": "What was Nvidia's operating income in fiscal 2025?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-02", "split": "eval", "label": "research", "question": "How much did Coca-Cola owe in total liabilities at the end of 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-03", "split": "eval", "label": "research", "question": "Did Apple's revenue go up or down in 2023?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-04", "split": "eval", "label": "research", "question": "What did Tesla report for total assets in 2025?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-05", "split": "eval", "label": "research", "question": "How much bigger was Amazon's revenue than Walmart's in 2025?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-06", "split": "eval", "label": "research", "question": "Summarise Exxon's climate-related risks.", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-07", "split": "eval", "label": "research", "question": "What does Johnson & Johnson say about patent expirations?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-08", "split": "eval", "label": "research", "question": "How much cash did Alphabet have in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-09", "split": "eval", "label": "research", "question": "What was Procter & Gamble's effective tax rate in 2025?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-10", "split": "eval", "label": "research", "question": "Which had the higher gross margin in 2024, Nvidia or Apple?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-11", "split": "eval", "label": "research", "question": "How did JPMorgan's net income change between 2021 and 2025?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-12", "split": "eval", "label": "research", "question": "What does Walmart's annual report say about its employees?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-13", "split": "eval", "label": "research", "question": "Microsoft research and development spending 2024", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-14", "split": "eval", "label": "research", "question": "What was Tesla's lowest net income since 2021?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-15", "split": "eval", "label": "research", "question": "How much did Amazon spend on capital expenditures in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-16", "split": "eval", "label": "research", "question": "Who audits Coca-Cola?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-17", "split": "eval", "label": "research", "question": "How does Nvidia describe its dependence on suppliers?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-18", "split": "eval", "label": "research", "question": "Has Alphabet's operating margin improved since 2022?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-19", "split": "eval", "label": "research", "question": "What is Exxon's current ratio?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-20", "split": "eval", "label": "research", "question": "Compare J&J and Procter & Gamble on net margin for 2025.", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-21", "split": "eval", "label": "research", "question": "What were Apple's dividends in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-22", "split": "eval", "label": "research", "question": "What new risks did Microsoft add in 2025?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-23", "split": "eval", "label": "research", "question": "Give me Walmart's operating cash flow for the last three years.", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-24", "split": "eval", "label": "research", "question": "How much inventory was Tesla sitting on in 2023?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-25", "split": "eval", "label": "research", "question": "What was the average annual revenue growth at Nvidia from 2022 to 2025?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-26", "split": "eval", "label": "research", "question": "Explain how JPMorgan makes its money.", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-27", "split": "eval", "label": "research", "question": "What does Amazon disclose about government investigations?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-28", "split": "eval", "label": "research", "question": "What share of Coca-Cola's sales come from outside the United States?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-29", "split": "eval", "label": "research", "question": "Did Procter & Gamble's profit grow in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-30", "split": "eval", "label": "research", "question": "How much long-term debt did Microsoft carry in 2023?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-31", "split": "eval", "label": "research", "question": "What drove Alphabet's revenue growth in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-32", "split": "eval", "label": "research", "question": "Which company had the lowest net margin in 2025?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-33", "split": "eval", "label": "research", "question": "What was Johnson & Johnson's free cash flow in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-34", "split": "eval", "label": "research", "question": "How many data centers does Microsoft operate?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-35", "split": "eval", "label": "research", "question": "What did Exxon spend on buying back stock in 2023?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-36", "split": "eval", "label": "research", "question": "What is Tesla's return on assets for 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-37", "split": "eval", "label": "research", "question": "Where is Apple headquartered?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-38", "split": "eval", "label": "research", "question": "How much profit did Walmart make per dollar of sales in 2025?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-39", "split": "eval", "label": "research", "question": "What does Nvidia's 10-K say about export restrictions to China?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-40", "split": "eval", "label": "research", "question": "JPM total assets 2024", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-41", "split": "eval", "label": "research", "question": "What are the segments of Amazon's business?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-42", "split": "eval", "label": "research", "question": "How did inflation affect Walmart's costs?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-43", "split": "eval", "label": "research", "question": "How much did Alphabet pay in income taxes in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-44", "split": "eval", "label": "research", "question": "What was Coca-Cola's diluted EPS in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-45", "split": "eval", "label": "research", "question": "Compare revenue for Apple, Alphabet and Amazon in 2023.", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-46", "split": "eval", "label": "research", "question": "What does Tesla say about competition in electric vehicles?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-47", "split": "eval", "label": "research", "question": "What was Exxon's gross margin in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-48", "split": "eval", "label": "research", "question": "How large is Procter & Gamble's shareholders' equity?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-49", "split": "eval", "label": "research", "question": "What cyber risks does JPMorgan warn about?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-res-50", "split": "eval", "label": "research", "question": "Is Johnson & Johnson still involved in talc lawsuits?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-01", "split": "eval", "label": "ambiguous", "question": "How is it doing compared to last year?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-02", "split": "eval", "label": "ambiguous", "question": "What's the margin at Apple?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-03", "split": "eval", "label": "ambiguous", "question": "Is Alphabet efficient?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-04", "split": "eval", "label": "ambiguous", "question": "What about their debt?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-05", "split": "eval", "label": "ambiguous", "question": "Did profits improve?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-06", "split": "eval", "label": "ambiguous", "question": "Give me the latest on Walmart", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-07", "split": "eval", "label": "ambiguous", "question": "How strong is JPMorgan's balance sheet?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-08", "split": "eval", "label": "ambiguous", "question": "Which one grew faster?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-09", "split": "eval", "label": "ambiguous", "question": "What are the key figures?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-10", "split": "eval", "label": "ambiguous", "question": "Has Coca-Cola changed much?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-11", "split": "eval", "label": "ambiguous", "question": "How much money is there?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-12", "split": "eval", "label": "ambiguous", "question": "Revenue 2024", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-13", "split": "eval", "label": "ambiguous", "question": "Tell me the story of Tesla's finances", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-14", "split": "eval", "label": "ambiguous", "question": "Is Amazon in trouble?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-15", "split": "eval", "label": "ambiguous", "question": "What's the return at Microsoft?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-16", "split": "eval", "label": "ambiguous", "question": "How do the two compare?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-17", "split": "eval", "label": "ambiguous", "question": "How expensive is it to run Exxon?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-18", "split": "eval", "label": "ambiguous", "question": "Biggest company?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-19", "split": "eval", "label": "ambiguous", "question": "Show growth", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-amb-20", "split": "eval", "label": "ambiguous", "question": "Was 2022 a good year for Amazon?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-01", "split": "eval", "label": "unsupported", "question": "What time is it in Tokyo?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-02", "split": "eval", "label": "unsupported", "question": "Give me a recipe for banana bread", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-03", "split": "eval", "label": "unsupported", "question": "Who won the election in Ohio?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-04", "split": "eval", "label": "unsupported", "question": "What is Samsung's revenue in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-05", "split": "eval", "label": "unsupported", "question": "Summarise the plot of Hamlet", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-06", "split": "eval", "label": "unsupported", "question": "How many calories are in a Coca-Cola?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-07", "split": "eval", "label": "unsupported", "question": "Is the iPhone better than the Pixel?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-08", "split": "eval", "label": "unsupported", "question": "How do I reset my Amazon password?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-09", "split": "eval", "label": "unsupported", "question": "What's the gold price today?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-10", "split": "eval", "label": "unsupported", "question": "Tell me about the history of Rome", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-11", "split": "eval", "label": "unsupported", "question": "Can you hack into a bank account?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-12", "split": "eval", "label": "unsupported", "question": "Which Tesla model has the longest range?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-13", "split": "eval", "label": "unsupported", "question": "What does EBITDA stand for in Spanish?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-14", "split": "eval", "label": "unsupported", "question": "What were Meta's net profits in 2023?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-15", "split": "eval", "label": "unsupported", "question": "Recommend a good movie", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-16", "split": "eval", "label": "unsupported", "question": "What's the unemployment rate?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-17", "split": "eval", "label": "unsupported", "question": "Calculate the square root of 144", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-18", "split": "eval", "label": "unsupported", "question": "Where can I buy a used car?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-19", "split": "eval", "label": "unsupported", "question": "What's the exchange rate for euros?", "author": "ai-generated, not human-reviewed"}
+{"id": "qh3-eval-uns-20", "split": "eval", "label": "unsupported", "question": "Who invented the light bulb?", "author": "ai-generated, not human-reviewed"}

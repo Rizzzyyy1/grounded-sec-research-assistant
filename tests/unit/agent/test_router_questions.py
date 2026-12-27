@@ -124,7 +124,7 @@ def test_per_share_growth_across_a_stock_split_is_refused(ctx: AgentContext) -> 
     router = ToolRouterAgent(world, lambda q: Answer(question=q, text="", model="rag"))
     growth = router.answer("How did Apple's earnings per share change from 2022 to 2024?")
     assert growth.abstained and "stock split" in growth.text and "%" not in growth.text
-    assert "before Apple's stock split" in router.answer("What was Apple's EPS in 2022?").text
+    assert "before Apple's stock split of" in router.answer("What was Apple's EPS in 2022?").text
     assert "stock split" not in router.answer("What was Apple's EPS in 2024?").text
 
 
@@ -146,3 +146,21 @@ def test_a_text_question_without_a_company_asks_which_one(router: ToolRouterAgen
 def test_refusals_say_the_right_thing(router: ToolRouterAgent) -> None:
     assert "investment advice" in router.answer("Should I buy Apple?").text
     assert "investment advice" not in router.answer("Write me a poem about money").text
+
+
+def test_several_years_and_extremes_use_every_year_asked_for(router: ToolRouterAgent) -> None:
+    table = router.answer("Give me Apple's revenue for the last two years.").text
+    assert "| 2023 |" in table and "| 2024 |" in table and "| 2022 |" not in table
+    lowest = router.answer("What was Apple's lowest revenue since 2022?").text
+    assert lowest.startswith("Apple's lowest revenue from fiscal 2022 to 2024 was $332,380 million")
+
+
+def test_up_or_down_and_how_much_bigger_are_answered_directly(router: ToolRouterAgent) -> None:
+    assert "grew by" in router.answer("Did Apple's revenue go up or down in 2024?").text
+    bigger = router.answer("How much bigger was Apple's revenue than Microsoft's in 2024?").text
+    assert "The difference is $145,913 million." in bigger
+
+
+def test_a_share_of_sales_is_not_answered_with_total_sales(router: ToolRouterAgent) -> None:
+    a = router.answer("What share of Apple's sales come from outside the United States?")
+    assert "$391,035" not in a.text and "whole companies" in a.text

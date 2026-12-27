@@ -55,6 +55,9 @@ _METRIC_SYNONYMS: tuple[tuple[str, str], ...] = (
     (r"return on equity|\broe\b", "roe"),
     (r"return on assets|\broa\b", "roa"),
     (r"return on invested capital|\broic\b", "roic"),
+    # A bare "margin" could be either, so both are shown.
+    (r"(?<!gross )(?<!operating )(?<!net )(?<!profit )\bmargins?\b", "operating_margin"),
+    (r"(?<!gross )(?<!operating )(?<!net )(?<!profit )\bmargins?\b", "net_margin"),
     (r"current ratio", "current_ratio"),
     (r"debt[- ]to[- ]equity|leverage ratio|\bleveraged\b", "debt_to_equity"),
     (r"interest coverage", "interest_coverage"),
@@ -306,7 +309,8 @@ _WHY = re.compile(
 _TREND = re.compile(
     r"\b(?:trend|over (?:the )?(?:last|past) \w+ years?|over time|since 20\d\d|what happened to"
     r"|from 20\d\d (?:to|through|until)|year[- ]over[- ]year|growth|grown|grew|evolv\w*"
-    r"|changed over|history of|cagr"
+    r"|changed over|history of|cagr|(?:last|past|previous) \w+ (?:fiscal )?years"
+    r"|(?:each|every|by) year"
     r"|has (?:\w+ )?(?:increased|decreased|risen|fallen|grown|declined))\b",
     re.IGNORECASE,
 )
@@ -423,7 +427,9 @@ class QueryAnalyzer:
         if any(m in RATIO_METRICS for m in metrics):
             return QueryType.COMPUTED_METRIC
         asks_amount = years or re.match(
-            r"\s*(?:what|how much|which (?:\w+ ){0,4}compan\w+)\b", query, re.IGNORECASE
+            r"\s*(?:what|how (?:much|big|large|high|low)|which (?:\w+ ){0,4}compan\w+)\b",
+            query,
+            re.IGNORECASE,
         )
         if bare or (metrics and asks_amount):
             return QueryType.NUMERIC
