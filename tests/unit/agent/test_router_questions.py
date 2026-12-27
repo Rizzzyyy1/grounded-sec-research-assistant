@@ -101,7 +101,11 @@ def test_net_income_on_a_mixed_basis_carries_a_caution(ctx: AgentContext) -> Non
         )
         universe = ctx.universe.model_copy(update={"companies": companies})
         world = dataclasses.replace(ctx, universe=universe)
-        return ToolRouterAgent(world, lambda q: Answer(question=q, text="", model="rag")).answer(question).text
+        return (
+            ToolRouterAgent(world, lambda q: Answer(question=q, text="", model="rag"))
+            .answer(question)
+            .text
+        )
 
     assert "Caution: Not comparable." in ask((2024,), "What was Apple's net margin in 2024?")
     assert "Caution" not in ask((2024,), "What was Apple's revenue in 2024?")
@@ -120,7 +124,9 @@ def test_per_share_growth_across_a_stock_split_is_refused(ctx: AgentContext) -> 
     companies = tuple(
         c.model_copy(update={"split_dates": (date(2023, 6, 1),)}) for c in ctx.universe.companies
     )
-    world = dataclasses.replace(ctx, universe=ctx.universe.model_copy(update={"companies": companies}))
+    world = dataclasses.replace(
+        ctx, universe=ctx.universe.model_copy(update={"companies": companies})
+    )
     router = ToolRouterAgent(world, lambda q: Answer(question=q, text="", model="rag"))
     growth = router.answer("How did Apple's earnings per share change from 2022 to 2024?")
     assert growth.abstained and "stock split" in growth.text and "%" not in growth.text
@@ -129,7 +135,8 @@ def test_per_share_growth_across_a_stock_split_is_refused(ctx: AgentContext) -> 
 
 
 @pytest.mark.parametrize(
-    "question", ["How is Apple performing?", "How did Apple do last year?", "Apple financial results"]
+    "question",
+    ["How is Apple performing?", "How did Apple do last year?", "Apple financial results"],
 )
 def test_a_general_question_about_one_company_shows_its_main_figures(
     router: ToolRouterAgent, question: str

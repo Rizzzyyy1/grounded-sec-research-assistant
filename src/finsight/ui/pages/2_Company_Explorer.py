@@ -60,7 +60,9 @@ for column, metric in zip(
         except ApiError:
             change = None  # the figure itself is still right; only the comparison is missing
     column.metric(
-        label, display(point["value"], kind), None if change is None else f"{change} vs FY{year - 1}"
+        label,
+        display(point["value"], kind),
+        None if change is None else f"{change} vs FY{year - 1}",
     )
 
 left, right = st.columns(2)
@@ -90,7 +92,8 @@ with right:
 st.subheader("All figures")
 table = {
     FIGURES[m][0]: {
-        f"FY{y}": display(series[m][y]["value"], FIGURES[m][1]) if y in series[m] else "-" for y in years
+        f"FY{y}": display(series[m][y]["value"], FIGURES[m][1]) if y in series[m] else "-"
+        for y in years
     }
     for m in FIGURES
 }

@@ -45,7 +45,7 @@ from finsight.analytics.growth import (
     percentage_points,
 )
 from finsight.analytics.peers import peer_table
-from finsight.analytics.ratios import RATIOS, RatioError, compute_ratio, format_value
+from finsight.analytics.ratios import RATIOS, RatioError, compute_ratio, format_usd, format_value
 from finsight.analytics.risk_diff import diff_risk_factors
 from finsight.config.universe import Universe
 from finsight.core.filters import RetrievalFilters
@@ -127,7 +127,7 @@ class ToolOutput:
 def money(value: float, unit: str = "USD") -> str:
     if unit == "USD/shares":
         return f"-${-value:,.2f}" if value < 0 else f"${value:,.2f}"
-    return f"-${-value / 1e6:,.0f} million" if value < 0 else f"${value / 1e6:,.0f} million"
+    return format_usd(value, "million")
 
 
 def _ticker(ctx: AgentContext, raw: str) -> str:
@@ -291,7 +291,7 @@ def compute_ratio_tool(ctx: AgentContext, args: Mapping[str, Any]) -> ToolOutput
         )
     except RatioError as exc:
         raise ToolError(str(exc)) from exc
-    formatted = format_value(value, spec.kind)
+    formatted = format_value(value, spec.kind, "million")
     input_facts = (*current.items(), *prior.items())
     source_ids: list[str | None] = [_register_fact(ctx, f) for _m, f in input_facts]
     inputs = [
@@ -347,7 +347,7 @@ def _value_for(ctx: AgentContext, ticker: str, name: str, year: int) -> _ValueRe
             for (m, f), sid in zip(input_facts, source_ids, strict=True)
         )  # fmt: skip
         return _ValueResult(
-            value, format_value(value, spec.kind), spec.label, _cite_as(source_ids),
+            value, format_value(value, spec.kind, "million"), spec.label, _cite_as(source_ids),
             formula=spec.formula, inputs=inputs,
         )  # fmt: skip
     fact = _need(ctx, ticker, _metric(name), year)

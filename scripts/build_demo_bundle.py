@@ -17,20 +17,19 @@ import hashlib
 import json
 import re
 import shutil
-from collections.abc import Callable
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import duckdb
 
 from finsight.config.settings import Settings, get_settings
-from finsight.config.universe import Universe, load_universe
-from finsight.core.schemas import FilingRef
+from finsight.config.universe import CompanySpec, Universe, load_universe
 from finsight.evaluation.datasets import load_gold
 from finsight.evaluation.regrade import Regraded, counts, regrade_run
-from finsight.ingestion.edgar.cache import ResponseCache
-from finsight.ingestion.edgar.client import company_facts_url
+from finsight.ingestion.edgar.filings import EdgarSource, find_filings_by_accession
+from finsight.ingestion.edgar.saved import SavedSec
 from finsight.ingestion.pipeline import HISTORY_YEARS
 from finsight.ingestion.xbrl.facts import ParsedFacts, parse_company_facts
 from finsight.ingestion.xbrl.store import FactStore
@@ -46,27 +45,18 @@ _PRIVATE = {
 _EMAIL = re.compile(rb"[A-Za-z0-9._%+-]+@(?:gmail|outlook|hotmail|yahoo|icloud|stonybrook)\.\w+")
 
 
-def saved_sec_facts(cache: Path) -> Callable[[str], dict[str, Any]]:
-    """Reads SEC company facts from the responses saved at ingestion. Never downloads."""
-
-    def read(cik: str) -> dict[str, Any]:
-        entry = ResponseCache(cache).get(company_facts_url(cik))
-        if entry is None:
-            raise SystemExit(f"the saved SEC response for CIK {cik} is missing from {cache}")
-        payload: dict[str, Any] = json.loads(entry.body)
-        return payload
-
-    return read
+class SecResponses(EdgarSource, Protocol):
+    def get_company_facts(self, cik: str) -> dict[str, Any]: ...
 
 
 def export_facts(
-    source: Path, target: Path, universe: Universe, sec_facts: Callable[[str], dict[str, Any]]
+    source: Path, target: Path, universe: Universe, sec: SecResponses
 ) -> dict[str, int]:
-    """Parse the facts again from the SEC's own responses.
+    """Parse the facts again from the SEC's own responses, with the filing each one came from.
 
-    The source's ``facts`` table is not copied, because it was made by whichever version of the
-    loader last ran. Only its filing catalogue is, without local paths. Restatement history, which
-    the demo does not use, is left out.
+    Neither the source's ``facts`` nor its catalogue is trusted to be complete, because each was made
+    by whichever version of the loader last ran for that company. Restatement history, which the
+    demo does not use, is left out.
     """
     target.unlink(missing_ok=True)
     first_year = min(universe.fiscal_years) - HISTORY_YEARS
@@ -74,29 +64,54 @@ def export_facts(
     try:
         with FactStore(target) as new:
             for c in universe.companies:
-                row = old.execute("SELECT cik FROM companies WHERE ticker = ?", [c.ticker]).fetchone()
+                row = old.execute(
+                    "SELECT cik FROM companies WHERE ticker = ?", [c.ticker]
+                ).fetchone()
                 if row is None:
                     raise SystemExit(f"{c.ticker} is not in {source}")
                 parsed = parse_company_facts(
-                    sec_facts(row[0]), ticker=c.ticker, fiscal_year_end=c.fiscal_year_end,
-                    min_fiscal_year=first_year,
+                    sec.get_company_facts(row[0]), ticker=c.ticker,
+                    fiscal_year_end=c.fiscal_year_end, min_fiscal_year=first_year,
                 )  # fmt: skip
                 new.replace_company_facts(c.ticker, ParsedFacts(facts=parsed.facts, versions=[]))
                 new.upsert_company(c.ticker, cik=row[0], name=c.name, sector=c.sector,
                                    fiscal_year_end=c.fiscal_year_end)  # fmt: skip
-            columns = "ticker, cik, company, form, accession, filed, period_of_report, fiscal_year, "
-            columns += "fiscal_period, primary_doc, url, sha256, size_bytes"
-            filings = old.execute(f"SELECT {columns} FROM filings ORDER BY accession").fetchall()  # noqa: S608
-            for f in filings:
-                ref = FilingRef(
-                    ticker=f[0], cik=f[1], company=f[2], form=f[3], accession=f[4],
-                    filed=str(f[5]), period_of_report=str(f[6]), fiscal_year=f[7],
-                    fiscal_period=f[8], primary_doc=f[9], url=f[10],
-                )  # fmt: skip
-                new.upsert_filing(ref, sha256=f[11], size_bytes=f[12])  # no local path
+                downloaded = {
+                    accession: (sha256, size)
+                    for accession, sha256, size in old.execute(
+                        "SELECT accession, sha256, size_bytes FROM filings "
+                        "WHERE ticker = ? AND sha256 IS NOT NULL",
+                        [c.ticker],
+                    ).fetchall()
+                }
+                catalogue_sources(new, c, row[0], sec, downloaded)
             return {t: new.count(t) for t in ("facts", "companies", "filings")}
     finally:
         old.close()
+
+
+def catalogue_sources(
+    store: FactStore,
+    company: CompanySpec,
+    cik: str,
+    sec: SecResponses,
+    downloaded: Mapping[str, tuple[str, int]],
+) -> None:
+    """List every downloaded report and every filing a fact cites, from SEC filing metadata.
+
+    A year-end balance is repeated in the next quarterly report, so the newest value often cites a
+    10-Q that was never downloaded. Those rows have no hash or size: they are for citation only.
+    """
+    wanted = store.uncatalogued_fact_accessions(company.ticker) | set(downloaded)
+    found = find_filings_by_accession(
+        sec, company.ticker, fiscal_year_end=company.fiscal_year_end, accessions=wanted, cik=cik
+    )
+    for ref in found:
+        sha256, size = downloaded.get(ref.accession, (None, None))
+        store.upsert_filing(ref, sha256=sha256, size_bytes=size)
+    lost = set(downloaded) - {ref.accession for ref in found}
+    if lost:
+        raise SystemExit(f"{company.ticker}: no saved SEC metadata for {', '.join(sorted(lost))}")
 
 
 def export_chunks(source: Path, target: Path) -> int:
@@ -119,7 +134,12 @@ def saved_answers(run: str, rows: list[Regraded]) -> dict[str, Any]:
             "failed_response": r.failed_response,
             "warnings": list(r.answer.warnings) if r.answer else [],
             "citations": [
-                {"source_id": c.source_id, "ticker": c.ticker, "fiscal_year": c.fiscal_year, "url": c.url}
+                {
+                    "source_id": c.source_id,
+                    "ticker": c.ticker,
+                    "fiscal_year": c.fiscal_year,
+                    "url": c.url,
+                }
                 for c in (r.answer.citations if r.answer else ())
             ],
         }
@@ -165,11 +185,14 @@ def content_hashes(folder: Path) -> dict[str, str]:
         con = duckdb.connect(str(folder / "facts.duckdb"), read_only=True)
         try:
             for table in ("facts", "companies", "filings"):
-                out[table] = digest([str(r) for r in con.execute(f"SELECT * FROM {table}").fetchall()])  # noqa: S608
+                rows = con.execute(f"SELECT * FROM {table}").fetchall()  # noqa: S608 - own schema
+                out[table] = digest([str(r) for r in rows])
         finally:
             con.close()
     if (folder / "chunks.parquet").is_file():
-        out["passages"] = digest([c.model_dump_json() for c in read_chunks(folder / "chunks.parquet")])
+        out["passages"] = digest(
+            [c.model_dump_json() for c in read_chunks(folder / "chunks.parquet")]
+        )
     return out
 
 
@@ -197,10 +220,10 @@ def write_manifest(out: Path, rows: dict[str, int]) -> None:
 def build(settings: Settings, run: str, out: Path, sec_cache: Path) -> dict[str, int]:
     out.mkdir(parents=True, exist_ok=True)
     universe = load_universe(settings.configs_dir / "universe.yaml")
-    rows = export_facts(
-        settings.fact_db_path, out / "facts.duckdb", universe, saved_sec_facts(sec_cache)
+    rows = export_facts(settings.fact_db_path, out / "facts.duckdb", universe, SavedSec(sec_cache))
+    rows["passages"] = export_chunks(
+        settings.processed_dir / "chunks.parquet", out / "chunks.parquet"
     )
-    rows["passages"] = export_chunks(settings.processed_dir / "chunks.parquet", out / "chunks.parquet")
     shutil.copytree(settings.index_dir / "bm25", out / "bm25", dirs_exist_ok=True)
 
     gold = {e.id: e for e in load_gold(settings.eval_dir / "gold_v1.jsonl")}
@@ -209,7 +232,8 @@ def build(settings: Settings, run: str, out: Path, sec_cache: Path) -> dict[str,
         regraded = regrade_run(settings.runs_dir / run, gold, facts, analyzer)
     rows["saved_answers"] = len(regraded)
     (out / "saved_answers.json").write_text(
-        json.dumps(saved_answers(run, regraded), indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
+        json.dumps(saved_answers(run, regraded), indent=1, ensure_ascii=False) + "\n",
+        encoding="utf-8",
     )
     write_manifest(out, rows)
     assert_nothing_private(out)

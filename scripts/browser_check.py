@@ -82,11 +82,23 @@ class Browser:
 
 
 def use_the_app(b: Browser, url: str) -> None:
+    use_the_assistant(b, url)
+    awkward_questions(b)
+    use_the_charts(b)
+    search_and_records(b)
+
+
+def use_the_assistant(b: Browser, url: str) -> None:
     page = b.page
+
     def right_app() -> None:
         page.goto(url)
         b.see("Try an example")
-        for text in ("12 large US companies", "LIVE KEYWORD DOCUMENT SEARCH", "RECORDED AI RESPONSES"):
+        for text in (
+            "12 large US companies",
+            "LIVE KEYWORD DOCUMENT SEARCH",
+            "RECORDED AI RESPONSES",
+        ):
             b.see(text)
         if page.locator("[data-testid=stSidebarNavLink]").count() != len(PAGES):
             raise AssertionError("this is not the FinSight demo, or its menu is incomplete")
@@ -124,6 +136,8 @@ def use_the_app(b: Browser, url: str) -> None:
 
     b.check("the page survives a refresh", refresh)
 
+
+def awkward_questions(b: Browser) -> None:
     def unsupported() -> None:
         b.ask("What was Netflix's revenue in 2024?")
         b.see("This demo covers")
@@ -150,10 +164,16 @@ def use_the_app(b: Browser, url: str) -> None:
     b.check("a too-short question gets a hint", too_short)
 
     def long_question() -> None:
-        b.ask("What was Apple's revenue in 2024? " + "Please be precise. " * 20)  # the box takes 500 characters
+        b.ask(
+            "What was Apple's revenue in 2024? " + "Please be precise. " * 20
+        )  # the box takes 500 characters
         b.see("391,035")
 
     b.check("a very long question still works", long_question, "05_long_question")
+
+
+def use_the_charts(b: Browser) -> None:
+    page = b.page
 
     def charts(count: int) -> None:
         page.locator(".js-plotly-plot .plot").nth(count - 1).wait_for(state="visible", timeout=WAIT)
@@ -198,6 +218,10 @@ def use_the_app(b: Browser, url: str) -> None:
 
     b.check("another figure can be compared", other_figure, "08_compare_net_margin")
 
+
+def search_and_records(b: Browser) -> None:
+    page = b.page
+
     def search() -> None:
         b.go("SEC filing search")
         page.get_by_label("Words to look for").fill("export controls")
@@ -232,7 +256,9 @@ def narrow_screen(b: Browser, url: str) -> None:
         raise AssertionError(f"{len(addresses)} pages in the menu")
     b.page.set_viewport_size({"width": 390, "height": 844})
     for i, address in enumerate(addresses, start=1):
-        target = address if address.startswith("http") else url.rstrip("/") + "/" + address.lstrip("/")
+        target = (
+            address if address.startswith("http") else url.rstrip("/") + "/" + address.lstrip("/")
+        )
         name = target.rstrip("/").rsplit("/", 1)[-1] or "home"
         b.check(f"phone width: {name}", lambda t=target: b.page.goto(t), f"phone_{i}")  # type: ignore[misc]
 
@@ -259,7 +285,9 @@ def main() -> None:
     failed = [r["check"] for r in b.results if not r["ok"]]
     report = {"passed": len(b.results) - len(failed), "failed": failed, "checks": b.results,
               "browser_console_errors": sorted(set(noise))}  # fmt: skip
-    (args.out.parent / "browser.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    (args.out.parent / "browser.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     sys.exit(1 if failed else 0)
 
 

@@ -348,7 +348,12 @@ def test_reported_research_spending_is_preferred_to_acquired_projects() -> None:
     """J&J tags its R&D line one way and small acquired projects as ResearchAndDevelopmentExpense."""
     period = {"start": "2024-12-30", "filed": "2026-02-11"}
     parsed = parse(
-        row("ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost", "2025-12-28", 14_665, **period),
+        row(
+            "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost",
+            "2025-12-28",
+            14_665,
+            **period,
+        ),
         row("ResearchAndDevelopmentExpense", "2025-12-28", 109, **period),
         fye="12-31",
     )

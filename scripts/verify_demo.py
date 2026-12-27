@@ -227,6 +227,68 @@ def peak_memory_mb() -> float:
     return peak / (1e6 if sys.platform == "darwin" else 1e3)  # macOS reports bytes, Linux KB
 
 
+def check_figures(report: Report, url: str, out: Path) -> dict[str, list[dict[str, Any]]]:
+    financial: dict[str, list[dict[str, Any]]] = {}
+    for version in ("v1", "v2"):
+        rows_ = financial_questions(url, f"financial_check_{version}.jsonl")
+        financial[version] = rows_
+        wrong = [r["question"] for r in rows_ if r["outcome"] != "correct"]
+
+        def all_correct(rows_: list[Any] = rows_, wrong: list[str] = wrong) -> str:
+            expect(not wrong, f"{len(wrong)} of {len(rows_)} wrong: {wrong}")
+            return f"{len(rows_)} of {len(rows_)}"
+
+        report.check(f"financial answers match independent calculations ({version})", all_correct)
+    (out / "financial_check.json").write_text(json.dumps(financial, indent=1), encoding="utf-8")
+    return financial
+
+
+def check_questions(
+    report: Report, url: str, services: Services, out: Path
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    handled, handled_rows = question_handling(url)
+    (out / "question_handling.json").write_text(
+        json.dumps(handled_rows, indent=1), encoding="utf-8"
+    )
+
+    def handling_unchanged() -> str:
+        expect(handled["advice"] == {"answered": 3, "not_answered": 47}, str(handled))
+        expect(handled["unsupported"]["answered"] == 0, str(handled))
+        expect(handled["research"]["answered"] >= 47, str(handled))
+        return str(handled)
+
+    report.check("question handling matches the recorded evaluation", handling_unchanged)
+    quality = search_quality(services)
+
+    def search_unchanged() -> str:
+        seen = {split: quality[split]["recall@8"] for split in quality}
+        expect(seen == {"dev": 0.897, "test": 0.533}, str(quality))
+        return str(quality)
+
+    report.check("keyword search scores match the published ones", search_unchanged)
+    return handled, quality
+
+
+def check_pages(report: Report, url: str) -> None:
+    def bad_input() -> str:
+        for body in ({"question": ""}, {"question": "x" * 5000}, {}):
+            status = httpx.post(f"{url}/v1/query", json=body, timeout=30).status_code
+            expect(status == 422, f"HTTP {status} for {str(body)[:40]}")
+        return "rejected with 422"
+
+    report.check("empty, oversized and malformed requests are rejected", bad_input)
+    for question, parts, refusal in QUESTIONS:
+        report.check(f"ask: {question}", lambda q=question, p=parts, r=refusal: ask(url, q, p, r))
+    report.check("page: Research assistant", lambda: open_page("1_Ask.py", example_button))
+    report.check(
+        "page: Company overview", lambda: open_page("2_Company_Explorer.py", every_company)
+    )
+    report.check("page: Company comparison", lambda: open_page("3_Compare.py", every_figure))
+    report.check("page: SEC filing search", lambda: open_page("4_Filing_Search.py", filing_search))
+    report.check("page: Recorded AI answers", lambda: open_page("5_Saved_AI_Answers.py", recorded))
+    report.check("page: Evaluation", lambda: open_page("6_Evaluation.py"))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("reports/demo_check"))
@@ -259,54 +321,9 @@ def main() -> None:
         return str(ready["llm_provider"])
 
     report.check("no AI model is configured", no_model)
-    financial: dict[str, list[dict[str, Any]]] = {}
-    for version in ("v1", "v2"):
-        rows_ = financial_questions(url, f"financial_check_{version}.jsonl")
-        financial[version] = rows_
-        wrong = [r["question"] for r in rows_ if r["outcome"] != "correct"]
-
-        def all_correct(rows_: list[Any] = rows_, wrong: list[str] = wrong) -> str:
-            expect(not wrong, f"{len(wrong)} of {len(rows_)} wrong: {wrong}")
-            return f"{len(rows_)} of {len(rows_)}"
-
-        report.check(f"financial answers match independent calculations ({version})", all_correct)
-    (out / "financial_check.json").write_text(json.dumps(financial, indent=1), encoding="utf-8")
-
-    handled, handled_rows = question_handling(url)
-    (out / "question_handling.json").write_text(json.dumps(handled_rows, indent=1), encoding="utf-8")
-
-    def handling_unchanged() -> str:
-        expect(handled["advice"] == {"answered": 3, "not_answered": 47}, str(handled))
-        expect(handled["unsupported"]["answered"] == 0, str(handled))
-        expect(handled["research"]["answered"] >= 47, str(handled))
-        return str(handled)
-
-    report.check("question handling matches the recorded evaluation", handling_unchanged)
-    quality = search_quality(services)
-
-    def search_unchanged() -> str:
-        seen = {split: quality[split]["recall@8"] for split in quality}
-        expect(seen == {"dev": 0.897, "test": 0.533}, str(quality))
-        return str(quality)
-
-    report.check("keyword search scores match the published ones", search_unchanged)
-
-    def bad_input() -> str:
-        for body in ({"question": ""}, {"question": "x" * 5000}, {}):
-            status = httpx.post(f"{url}/v1/query", json=body, timeout=30).status_code
-            expect(status == 422, f"HTTP {status} for {str(body)[:40]}")
-        return "rejected with 422"
-
-    report.check("empty, oversized and malformed requests are rejected", bad_input)
-    for question, parts, refusal in QUESTIONS:
-        report.check(f"ask: {question}", lambda q=question, p=parts, r=refusal: ask(url, q, p, r))
-    report.check("page: Research assistant", lambda: open_page("1_Ask.py", example_button))
-    report.check("page: Company overview", lambda: open_page("2_Company_Explorer.py", every_company))
-    report.check("page: Company comparison", lambda: open_page("3_Compare.py", every_figure))
-    report.check("page: SEC filing search", lambda: open_page("4_Filing_Search.py", filing_search))
-    report.check("page: Recorded AI answers", lambda: open_page("5_Saved_AI_Answers.py", recorded))
-    report.check("page: Evaluation", lambda: open_page("6_Evaluation.py"))
-
+    financial = check_figures(report, url, out)
+    handled, quality = check_questions(report, url, services, out)
+    check_pages(report, url)
     speed = benchmark(url)
     failed = [r["check"] for r in report.rows if not r["ok"]]
     result = {

@@ -139,7 +139,9 @@ def ratios(
                                       {m: f.value for m, f in prior.items() if f})  # fmt: skip
                 points.append(
                     RatioPoint(
-                        fiscal_year=year, value=value, formatted=format_value(value, spec.kind)
+                        fiscal_year=year,
+                        value=value,
+                        formatted=format_value(value, spec.kind, "million"),
                     )
                 )
             except RatioError as exc:

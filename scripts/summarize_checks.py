@@ -43,22 +43,42 @@ def tests(path: Path) -> list[str]:
         row = counts.setdefault(kind, dict.fromkeys(("passed", "failed", "errors", "skipped"), 0))
         row[outcome] += 1
     lines = ["| Tests | Passed | Failed | Errors | Skipped |", "|---|---|---|---|---|"]
-    lines += [f"| {k} | {' | '.join(str(n) for n in v.values())} |" for k, v in sorted(counts.items())]
+    lines += [
+        f"| {k} | {' | '.join(str(n) for n in v.values())} |" for k, v in sorted(counts.items())
+    ]
     lines += ["", *[f"* Skipped {n}: {reason}" for reason, n in sorted(reasons.items())]]
     return lines
 
 
+def published_figures_ran(path: Path) -> bool:
+    """These tests skip themselves when no data has been built, which must not pass for success."""
+    if not path.is_file():
+        return False
+    cases = [
+        case
+        for case in ElementTree.parse(path).getroot().iter("testcase")  # noqa: S314 - our own file
+        if "test_published_figures" in case.get("classname", "")
+    ]
+    return bool(cases) and all(case.find("skipped") is None for case in cases)
+
+
 def render(run: Path) -> str:
-    results = (run / "results.txt").read_text(encoding="utf-8") if (run / "results.txt").is_file() else ""
+    results = (
+        (run / "results.txt").read_text(encoding="utf-8") if (run / "results.txt").is_file() else ""
+    )
     failed = [line for line in results.splitlines() if line.startswith(("FAIL", "STOPPED"))]
     missing = [line for line in results.splitlines() if line.startswith(("REVIEW", "NOT RUN"))]
     finished = "RUN COMPLETE" in results
     evidence = ("tests.xml", "data.json", "verification.json", "browser.json")
     absent = [name for name in evidence if not (run / name).is_file()]
+    if not absent and not published_figures_ran(run / "tests.xml"):
+        absent = ["the published-figure tests, which were skipped"]
     if finished and not failed and absent:
-        verdict = f"FAILED: no evidence was recorded in {', '.join(absent)}"
+        verdict = f"FAILED: nothing was recorded for {', '.join(absent)}"
     elif failed or not finished:
-        verdict = f"FAILED: {len(failed)} check(s) failed" + ("" if finished else "; the run stopped early")
+        verdict = f"FAILED: {len(failed)} check(s) failed" + (
+            "" if finished else "; the run stopped early"
+        )
     elif missing:
         verdict = f"PASSED, with {len(missing)} item(s) to look at"
     else:
@@ -68,7 +88,10 @@ def render(run: Path) -> str:
     total = [x for x in _lines(run / "07_tests.log") if x.startswith("TOTAL")]
     out += [f"Coverage: {total[-1].split()[-1]}" if total else "Coverage: not measured", ""]
     left_out = [x for x in _lines(run / "07b_left_out.log") if "::" in x]
-    out += [f"Left out because they need the network, a paid key or a large model: {len(left_out)}", ""]
+    out += [
+        f"Left out because they need the network, a paid key or a large model: {len(left_out)}",
+        "",
+    ]
 
     data = load(run / "data.json")
     out += ["## Demo data", ""]

@@ -126,13 +126,29 @@ def questions(v: Filings) -> list[dict[str, Any]]:
             parts.append(cagr(a, b, end - start))
         add("growth", question, *parts)
 
-    growth("How much did Microsoft's revenue grow from 2023 to 2025?", "MSFT", REVENUE["MSFT"], 2023, 2025)
-    growth("How much did Nvidia's revenue grow between 2023 and 2025?", "NVDA", "Revenues", 2023, 2025)
+    growth(
+        "How much did Microsoft's revenue grow from 2023 to 2025?",
+        "MSFT",
+        REVENUE["MSFT"],
+        2023,
+        2025,
+    )
+    growth(
+        "How much did Nvidia's revenue grow between 2023 and 2025?", "NVDA", "Revenues", 2023, 2025
+    )
     growth("What was Walmart's revenue growth from 2024 to 2025?", "WMT", "Revenues", 2024, 2025)
     growth("What was Apple's revenue CAGR from 2021 to 2025?", "AAPL", CONTRACT, 2021, 2025)
-    growth("How did Alphabet's net income change from 2022 to 2024?", "GOOGL", NET_INCOME, 2022, 2024)
+    growth(
+        "How did Alphabet's net income change from 2022 to 2024?", "GOOGL", NET_INCOME, 2022, 2024
+    )
     growth("How did Tesla's net income change from 2023 to 2024?", "TSLA", NET_INCOME, 2023, 2024)
-    growth("By what percentage did Exxon's net income change from 2022 to 2024?", "XOM", NET_INCOME, 2022, 2024)
+    growth(
+        "By what percentage did Exxon's net income change from 2022 to 2024?",
+        "XOM",
+        NET_INCOME,
+        2022,
+        2024,
+    )
     growth("How has Coca-Cola's revenue changed over time?", "KO", "Revenues", 2021, 2025)
     a, b = v("AMZN", NET_INCOME, 2022), v("AMZN", NET_INCOME, 2023)
     add("growth", "How much did Amazon's net income grow from 2022 to 2023?",
@@ -149,7 +165,9 @@ def questions(v: Filings) -> list[dict[str, Any]]:
         pct(v("PG", NET_INCOME, 2025) / rev("PG", 2025)))  # fmt: skip
     add("ratio", "What was Tesla's current ratio in 2024?",
         _round(v("TSLA", "AssetsCurrent", 2024) / v("TSLA", "LiabilitiesCurrent", 2024), 2))  # fmt: skip
-    points = v("AAPL", "GrossProfit", 2024) / rev("AAPL", 2024) - v("AAPL", "GrossProfit", 2022) / rev("AAPL", 2022)
+    points = v("AAPL", "GrossProfit", 2024) / rev("AAPL", 2024) - v(
+        "AAPL", "GrossProfit", 2022
+    ) / rev("AAPL", 2022)
     add("ratio", "How did Apple's gross margin change from 2022 to 2024?",
         f"{_round(points * 100, 1)} percentage points")  # fmt: skip
 
@@ -180,143 +198,205 @@ def questions(v: Filings) -> list[dict[str, Any]]:
         add("missing year", question, usd(v(ticker, tag, year)), f"fiscal {year}")
 
     # ---- must be refused, without a figure
-    add("unsupported", "What was JPMorgan's gross margin in 2024?", refuse=True)
-    add("unsupported", "What was Apple's stock price at the end of 2024?", refuse=True)
-    add("unsupported", "What was Netflix's revenue in 2024?", refuse=True)
-    add("unsupported", "What was Tesla's customer satisfaction score in 2024?", refuse=True)
-    add("invalid year", "What was Apple's revenue in 2035?", refuse=True)
-    add("invalid year", "What was Microsoft's net income in 1998?", refuse=True)
-    add("invalid year", "What was Amazon's net income in fiscal 2026?", refuse=True)
+    for kind, question in [
+        ("unsupported", "What was JPMorgan's gross margin in 2024?"),
+        ("unsupported", "What was Apple's stock price at the end of 2024?"),
+        ("unsupported", "What was Netflix's revenue in 2024?"),
+        ("unsupported", "What was Tesla's customer satisfaction score in 2024?"),
+        ("invalid year", "What was Apple's revenue in 2035?"),
+        ("invalid year", "What was Microsoft's net income in 1998?"),
+        ("invalid year", "What was Amazon's net income in fiscal 2026?"),
+    ]:
+        add(kind, question, refuse=True)
     return out
 
 
-def unseen_questions(v: Filings) -> list[dict[str, Any]]:  # noqa: PLR0915 - a flat list
+class UnseenSet:
     """The second set. Expected text per row, plus the arithmetic behind it in words."""
-    out: list[dict[str, Any]] = []
 
-    def add(kind: str, question: str, how: str, *expected: str, refuse: bool = False) -> None:
-        out.append({"id": f"fin2-{len(out) + 1:03d}", "kind": kind, "question": question,
+    def __init__(self, v: Filings) -> None:
+        self.v = v
+        self.out: list[dict[str, Any]] = []
+
+    def add(self, kind: str, question: str, how: str, *expected: str, refuse: bool = False) -> None:
+        self.out.append({"id": f"fin2-{len(self.out) + 1:03d}", "kind": kind, "question": question,
                     "calculation": how, "expected": list(expected), "refuse": refuse,
-                    "evidence": v.used[:]})  # fmt: skip
-        v.used.clear()
+                    "evidence": self.v.used[:]})  # fmt: skip
+        self.v.used.clear()
 
-    def one(question: str, ticker: str, tag: str, year: int, kind: str = "lookup") -> None:
-        add(kind, question, "as filed", usd(v(ticker, tag, year)))
+    def one(self, question: str, ticker: str, tag: str, year: int, kind: str = "lookup") -> None:
+        self.add(kind, question, "as filed", usd(self.v(ticker, tag, year)))
 
-    def change(question: str, ticker: str, tag: str, start: int, end: int) -> None:
-        a, b = v(ticker, tag, start), v(ticker, tag, end)
+    def change(self, question: str, ticker: str, tag: str, start: int, end: int) -> None:
+        a, b = self.v(ticker, tag, start), self.v(ticker, tag, end)
         parts = [usd(a), usd(b), usd(b - a), pct(abs(b / a - 1))]
         how = f"({b:.0f} - {a:.0f}) / {a:.0f}"
         if end - start > 1:
             parts.append(cagr(a, b, end - start))
             how += f"; ({b:.0f} / {a:.0f}) ^ (1 / {end - start}) - 1"
-        add("change", question, how, *parts)
+        self.add("change", question, how, *parts)
 
-    def share(question: str, ticker: str, top: str, bottom: str, year: int, kind: str = "ratio") -> None:
-        a, b = v(ticker, top, year), v(ticker, bottom, year)
-        add(kind, question, f"{a:.0f} / {b:.0f}", pct(a / b))
+    def share(
+        self, question: str, ticker: str, top: str, bottom: str, year: int, *, kind: str = "ratio"
+    ) -> None:
+        a, b = self.v(ticker, top, year), self.v(ticker, bottom, year)
+        self.add(kind, question, f"{a:.0f} / {b:.0f}", pct(a / b))
 
-    def between(question: str, year: int, first: tuple[str, str, str], second: tuple[str, str, str],
+    def between(self, question: str, year: int, first: tuple[str, str, str], second: tuple[str, str, str],
                 gap: bool = False) -> None:  # fmt: skip
-        a, b = (v(t, tag, year) for _name, t, tag in (first, second))
+        a, b = (self.v(t, tag, year) for _name, t, tag in (first, second))
         top = first[0] if a > b else second[0]
         extra = [usd(abs(a - b))] if gap else []
-        add("comparison", question, f"{a:.0f} against {b:.0f}", usd(a), usd(b), *extra)
-        out[-1]["first"] = top
+        self.add("comparison", question, f"{a:.0f} against {b:.0f}", usd(a), usd(b), *extra)
+        self.out[-1]["first"] = top
 
-    # ---- operating income, assets, liabilities, revenue, net income
-    one("Tell me Alphabet's operating income for 2025", "GOOGL", OPERATING, 2025)
-    one("What operating profit did Walmart report in fiscal 2024?", "WMT", OPERATING, 2024)
-    one("Coca-Cola operating income FY23", "KO", OPERATING, 2023)
-    one("What was Tesla's operating income in 2025?", "TSLA", OPERATING, 2025)
-    one("What were total assets at Exxon in 2025?", "XOM", ASSETS, 2025)
-    one("Johnson & Johnson's total assets for fiscal 2023", "JNJ", ASSETS, 2023)
-    one("How much did Microsoft have in total assets in 2025?", "MSFT", ASSETS, 2025)
-    one("What are JPMorgan's total liabilities for 2025?", "JPM", "Liabilities", 2025)
-    one("What were Apple's total liabilities in 2024?", "AAPL", "Liabilities", 2024)
-    one("Nvidia total liabilities fiscal 2026", "NVDA", "Liabilities", 2026)
-    one("What did Procter & Gamble earn in net income in 2026?", "PG", NET_INCOME, 2026)
-    one("What was the net income of Exxon in 2021?", "XOM", NET_INCOME, 2021)
-    one("How much revenue did JPMorgan bring in during 2025?", "JPM", REVENUE["JPM"], 2025)
-    one("P&G sales 2023", "PG", REVENUE["PG"], 2023)
-    one("How much did J&J spend on research and development in 2025?", "JNJ",
+
+def _statement_lines(s: UnseenSet) -> None:
+    """Operating income, assets, liabilities, revenue, net income."""
+    s.one("Tell me Alphabet's operating income for 2025", "GOOGL", OPERATING, 2025)
+    s.one("What operating profit did Walmart report in fiscal 2024?", "WMT", OPERATING, 2024)
+    s.one("Coca-Cola operating income FY23", "KO", OPERATING, 2023)
+    s.one("What was Tesla's operating income in 2025?", "TSLA", OPERATING, 2025)
+    s.one("What were total assets at Exxon in 2025?", "XOM", ASSETS, 2025)
+    s.one("Johnson & Johnson's total assets for fiscal 2023", "JNJ", ASSETS, 2023)
+    s.one("How much did Microsoft have in total assets in 2025?", "MSFT", ASSETS, 2025)
+    s.one("What are JPMorgan's total liabilities for 2025?", "JPM", "Liabilities", 2025)
+    s.one("What were Apple's total liabilities in 2024?", "AAPL", "Liabilities", 2024)
+    s.one("Nvidia total liabilities fiscal 2026", "NVDA", "Liabilities", 2026)
+    s.one("What did Procter & Gamble earn in net income in 2026?", "PG", NET_INCOME, 2026)
+    s.one("What was the net income of Exxon in 2021?", "XOM", NET_INCOME, 2021)
+    s.one("How much revenue did JPMorgan bring in during 2025?", "JPM", REVENUE["JPM"], 2025)
+    s.one("P&G sales 2023", "PG", REVENUE["PG"], 2023)
+    s.one("How much did J&J spend on research and development in 2025?", "JNJ",
         "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost", 2025)  # fmt: skip
-    one("What did Meta's rival Alphabet spend on research and development in 2023?", "GOOGL",
+    s.one("What did Meta's rival Alphabet spend on research and development in 2023?", "GOOGL",
         "ResearchAndDevelopmentExpense", 2023)  # fmt: skip
-    one("Capital expenditure at Amazon in 2025", "AMZN", "PaymentsToAcquireProductiveAssets", 2025)
+    s.one(
+        "Capital expenditure at Amazon in 2025", "AMZN", "PaymentsToAcquireProductiveAssets", 2025
+    )
 
-    # ---- changes
-    change("How much did Apple's net income change from 2023 to 2025?", "AAPL", NET_INCOME, 2023, 2025)
-    change("By how much did Alphabet's revenue increase from 2023 to 2025?", "GOOGL", "Revenues", 2023, 2025)
-    change("What was the change in Amazon's operating income between 2023 and 2025?", "AMZN", OPERATING, 2023, 2025)
-    change("How did Coca-Cola's net income change from 2024 to 2025?", "KO", NET_INCOME, 2024, 2025)
-    change("What was JPMorgan's revenue growth from 2022 to 2025?", "JPM", "Revenues", 2022, 2025)
-    change("Procter & Gamble's revenue CAGR from 2022 to 2026", "PG", "Revenues", 2022, 2026)
-    change("How much did Exxon's revenue fall from 2022 to 2024?", "XOM", "Revenues", 2022, 2024)
-    change("Did Walmart's net income go up or down in 2025?", "WMT", NET_INCOME, 2024, 2025)
-    change("How fast did Nvidia's net income grow from 2024 to 2026?", "NVDA", NET_INCOME, 2024, 2026)
-    change("What was the percentage change in Tesla's revenue in 2025?", "TSLA", "Revenues", 2024, 2025)
-    change("How did total assets at Microsoft change from 2022 to 2025?", "MSFT", ASSETS, 2022, 2025)
-    change("What was the growth in J&J's revenue from 2024 to 2025?", "JNJ", CONTRACT, 2024, 2025)
 
-    # ---- negative values and zero denominators
-    one("What was Amazon's pretax income in 2022?", "AMZN",
+def _changes(s: UnseenSet) -> None:
+    """Changes."""
+    s.change(
+        "How much did Apple's net income change from 2023 to 2025?", "AAPL", NET_INCOME, 2023, 2025
+    )
+    s.change(
+        "By how much did Alphabet's revenue increase from 2023 to 2025?",
+        "GOOGL",
+        "Revenues",
+        2023,
+        2025,
+    )
+    s.change(
+        "What was the change in Amazon's operating income between 2023 and 2025?",
+        "AMZN",
+        OPERATING,
+        2023,
+        2025,
+    )
+    s.change(
+        "How did Coca-Cola's net income change from 2024 to 2025?", "KO", NET_INCOME, 2024, 2025
+    )
+    s.change("What was JPMorgan's revenue growth from 2022 to 2025?", "JPM", "Revenues", 2022, 2025)
+    s.change("Procter & Gamble's revenue CAGR from 2022 to 2026", "PG", "Revenues", 2022, 2026)
+    s.change("How much did Exxon's revenue fall from 2022 to 2024?", "XOM", "Revenues", 2022, 2024)
+    s.change("Did Walmart's net income go up or down in 2025?", "WMT", NET_INCOME, 2024, 2025)
+    s.change(
+        "How fast did Nvidia's net income grow from 2024 to 2026?", "NVDA", NET_INCOME, 2024, 2026
+    )
+    s.change(
+        "What was the percentage change in Tesla's revenue in 2025?", "TSLA", "Revenues", 2024, 2025
+    )
+    s.change(
+        "How did total assets at Microsoft change from 2022 to 2025?", "MSFT", ASSETS, 2022, 2025
+    )
+    s.change("What was the growth in J&J's revenue from 2024 to 2025?", "JNJ", CONTRACT, 2024, 2025)
+
+
+def _edge_cases(s: UnseenSet) -> None:
+    """Negative values and zero denominators."""
+    s.one("What was Amazon's pretax income in 2022?", "AMZN",
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
         2022, "negative value")  # fmt: skip
-    one("JPMorgan operating cash flow 2024", "JPM", CASH_FLOW, 2024, "negative value")
-    a, b = v("AMZN", NET_INCOME, 2022), v("AMZN", NET_INCOME, 2024)
-    add("negative value", "By what percentage did Amazon's net income grow from 2022 to 2024?",
+    s.one("JPMorgan operating cash flow 2024", "JPM", CASH_FLOW, 2024, "negative value")
+    a, b = s.v("AMZN", NET_INCOME, 2022), s.v("AMZN", NET_INCOME, 2024)
+    s.add("negative value", "By what percentage did Amazon's net income grow from 2022 to 2024?",
         "no percentage: the starting value is below zero", usd(a), usd(b), "starting value is negative")  # fmt: skip
-    a, b = v("AMZN", NET_INCOME, 2021), v("AMZN", NET_INCOME, 2022)
-    add("negative value", "How did Amazon's net income change from 2021 to 2022?",
+    a, b = s.v("AMZN", NET_INCOME, 2021), s.v("AMZN", NET_INCOME, 2022)
+    s.add("negative value", "How did Amazon's net income change from 2021 to 2022?",
         "no percentage: the value went below zero", usd(a), usd(b), usd(b - a),
         "from positive to negative")  # fmt: skip
-    a, b = v("GOOGL", "PaymentsOfDividends", 2023), v("GOOGL", "PaymentsOfDividends", 2024)
-    add("zero denominator", "How much did Alphabet's dividends grow from 2023 to 2024?",
+    a, b = s.v("GOOGL", "PaymentsOfDividends", 2023), s.v("GOOGL", "PaymentsOfDividends", 2024)
+    s.add("zero denominator", "How much did Alphabet's dividends grow from 2023 to 2024?",
         "no percentage: division by zero", usd(b), "starting value is zero")  # fmt: skip
 
-    # ---- ratios
-    share("What was Nvidia's gross margin in fiscal 2026?", "NVDA", "GrossProfit", "Revenues", 2026)
-    share("How profitable was Coca-Cola in 2025?", "KO", NET_INCOME, "Revenues", 2025)
-    share("JPMorgan net margin 2023", "JPM", NET_INCOME, "Revenues", 2023)
-    share("What was Walmart's operating margin in 2026?", "WMT", OPERATING, "Revenues", 2026)
-    share("What return on equity did Microsoft earn in 2025?", "MSFT", NET_INCOME, "StockholdersEquity", 2025)
-    a = v("TSLA", OPERATING, 2022) / v("TSLA", "Revenues", 2022)
-    b = v("TSLA", OPERATING, 2025) / v("TSLA", "Revenues", 2025)
-    add("ratio", "How did Tesla's operating margin change from 2022 to 2025?",
+
+def _ratios(s: UnseenSet) -> None:
+    """Ratios."""
+    s.share(
+        "What was Nvidia's gross margin in fiscal 2026?", "NVDA", "GrossProfit", "Revenues", 2026
+    )
+    s.share("How profitable was Coca-Cola in 2025?", "KO", NET_INCOME, "Revenues", 2025)
+    s.share("JPMorgan net margin 2023", "JPM", NET_INCOME, "Revenues", 2023)
+    s.share("What was Walmart's operating margin in 2026?", "WMT", OPERATING, "Revenues", 2026)
+    s.share(
+        "What return on equity did Microsoft earn in 2025?",
+        "MSFT",
+        NET_INCOME,
+        "StockholdersEquity",
+        2025,
+    )
+    a = s.v("TSLA", OPERATING, 2022) / s.v("TSLA", "Revenues", 2022)
+    b = s.v("TSLA", OPERATING, 2025) / s.v("TSLA", "Revenues", 2025)
+    s.add("ratio", "How did Tesla's operating margin change from 2022 to 2025?",
         f"{b * 100:.4f} - {a * 100:.4f}", pct(a), pct(b),
         f"{_round(abs(b - a) * 100, 1)} percentage points")  # fmt: skip
 
-    # ---- several companies or years
-    between("Did Microsoft or Alphabet have more operating income in 2025?", 2025,
+
+def _comparisons(s: UnseenSet) -> None:
+    """Several companies or years."""
+    s.between("Did Microsoft or Alphabet have more operating income in 2025?", 2025,
             ("Microsoft", "MSFT", OPERATING), ("Alphabet", "GOOGL", OPERATING))  # fmt: skip
-    between("How much more revenue did Exxon have than JPMorgan in 2025?", 2025,
+    s.between("How much more revenue did Exxon have than JPMorgan in 2025?", 2025,
             ("Exxon", "XOM", "Revenues"), ("JPMorgan", "JPM", "Revenues"), gap=True)  # fmt: skip
-    between("Compare total assets of Coca-Cola and P&G in 2025", 2025,
+    s.between("Compare total assets of Coca-Cola and P&G in 2025", 2025,
             ("Procter", "PG", ASSETS), ("Coca-Cola", "KO", ASSETS))  # fmt: skip
-    between("Which made less net income in 2025, Tesla or Walmart?", 2025,
+    s.between("Which made less net income in 2025, Tesla or Walmart?", 2025,
             ("Tesla", "TSLA", NET_INCOME), ("Walmart", "WMT", NET_INCOME))  # fmt: skip
-    out[-1]["first"] = "Tesla"
-    everyone = {t: v(t, NET_INCOME, 2025) for t in CIK}
+    s.out[-1]["first"] = "Tesla"
+    everyone = {t: s.v(t, NET_INCOME, 2025) for t in CIK}
     best = max(everyone, key=lambda t: everyone[t])
-    add("comparison", "Which company had the highest net income in 2025?",
+    s.add("comparison", "Which company had the highest net income in 2025?",
         f"largest of {len(everyone)}", usd(everyone[best]))  # fmt: skip
-    out[-1]["first"] = {"GOOGL": "Alphabet", "AAPL": "Apple", "MSFT": "Microsoft"}[best]
-    years = {y: v("XOM", NET_INCOME, y) for y in range(2021, 2026)}
-    add("multi-year", "What was Exxon's best year for net income?", "largest of 2021 to 2025",
+    s.out[-1]["first"] = {"GOOGL": "Alphabet", "AAPL": "Apple", "MSFT": "Microsoft"}[best]
+    years = {y: s.v("XOM", NET_INCOME, y) for y in range(2021, 2026)}
+    s.add("multi-year", "What was Exxon's best year for net income?", "largest of 2021 to 2025",
         usd(max(years.values())), f"fiscal {max(years, key=lambda y: years[y])}")  # fmt: skip
-    add("multi-year", "Show Apple's revenue for each year since 2022", "as filed",
-        *[usd(v("AAPL", CONTRACT, y)) for y in range(2022, 2026)])  # fmt: skip
+    s.add("multi-year", "Show Apple's revenue for each year since 2022", "as filed",
+        *[usd(s.v("AAPL", CONTRACT, y)) for y in range(2022, 2026)])  # fmt: skip
 
-    # ---- latest year
-    one("What is the latest total assets figure for Walmart?", "WMT", ASSETS, 2026, "latest year")
-    out[-1]["expected"].append("fiscal 2026")
-    one("Give me Johnson & Johnson's most recent net income", "JNJ", NET_INCOME, 2025, "latest year")
-    out[-1]["expected"].append("fiscal 2025")
-    one("How much operating income does Procter & Gamble have?", "PG", OPERATING, 2026, "latest year")
-    out[-1]["expected"].append("fiscal 2026")
 
-    # ---- must be refused, without a figure
+def _latest_year(s: UnseenSet) -> None:
+    """Latest year."""
+    s.one("What is the latest total assets figure for Walmart?", "WMT", ASSETS, 2026, "latest year")
+    s.out[-1]["expected"].append("fiscal 2026")
+    s.one(
+        "Give me Johnson & Johnson's most recent net income", "JNJ", NET_INCOME, 2025, "latest year"
+    )
+    s.out[-1]["expected"].append("fiscal 2025")
+    s.one(
+        "How much operating income does Procter & Gamble have?",
+        "PG",
+        OPERATING,
+        2026,
+        "latest year",
+    )
+    s.out[-1]["expected"].append("fiscal 2026")
+
+
+def _refusals(s: UnseenSet) -> None:
+    """Must be refused, without a figure."""
     for kind, question in [
         ("unsupported", "What was Coca-Cola's EBITDA in 2024?"),
         ("unsupported", "What was Exxon's net promoter score in 2023?"),
@@ -330,8 +410,22 @@ def unseen_questions(v: Filings) -> list[dict[str, Any]]:  # noqa: PLR0915 - a f
         ("invalid year", "What will Microsoft's revenue be in 2028?"),
         ("invalid year", "What was Walmart's net income in fiscal 2027?"),
     ]:
-        add(kind, question, "no figure should be given", refuse=True)
-    return out
+        s.add(kind, question, "no figure should be given", refuse=True)
+
+
+def unseen_questions(v: Filings) -> list[dict[str, Any]]:
+    s = UnseenSet(v)
+    for section in (
+        _statement_lines,
+        _changes,
+        _edge_cases,
+        _ratios,
+        _comparisons,
+        _latest_year,
+        _refusals,
+    ):
+        section(s)
+    return s.out
 
 
 def main() -> None:

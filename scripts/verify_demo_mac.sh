@@ -94,10 +94,36 @@ git -C "$SOURCE" status --porcelain > "$RUN/source_before.txt" 2>&1
   stop "the environment could not be created"
 PLAIN_PATH="$PATH"
 export PATH="$TOOLS:$PLAIN_PATH"
-step 02_install "Install packages (a few minutes the first time)" \
-  python -m pip install --require-virtualenv --disable-pip-version-check \
-  -e ".[dev,data,ml,llm,api,ui]" playwright ||
-  stop "packages could not be installed. Check the internet connection, then run this again"
+already_installed() { # everything this project asks for is here, at versions that fit together
+  python - <<'EOF' && python -m pip check
+import importlib.metadata as m
+import pathlib
+import sys
+
+import finsight
+import packaging.requirements as r
+
+for tool in ("playwright", "ruff", "mypy", "pytest", "import-linter"):
+    m.version(tool)
+for text in m.requires("finsight") or []:
+    need = r.Requirement(text)
+    extras = ("dev", "data", "ml", "llm", "api", "ui")
+    if need.marker and not any(need.marker.evaluate({"extra": e}) for e in extras):
+        continue
+    if not need.specifier.contains(m.version(need.name), prereleases=True):
+        sys.exit(f"{need} is not satisfied")
+here = pathlib.Path("src/finsight").resolve()
+sys.exit(pathlib.Path(finsight.__file__).resolve().parent != here)
+EOF
+}
+if already_installed > "$RUN/02_installed.log" 2>&1; then
+  record PASS "Packages from the earlier run are complete and were reused"
+else
+  step 02_install "Install packages (a few minutes the first time)" \
+    python -m pip install --require-virtualenv --disable-pip-version-check \
+    -e ".[dev,data,ml,llm,api,ui]" playwright ||
+    stop "packages could not be installed. Check the internet connection, then run this again"
+fi
 python -m pip freeze > "$RUN/packages.txt" 2> /dev/null
 
 # ---------------------------------------------------------------- 3. Code checks, as GitHub runs them
@@ -105,14 +131,17 @@ if ruff format --check . > "$RUN/03_format.log" 2>&1; then
   record PASS "Formatting (ruff format)"
 else
   ruff format --diff . > "$RUN/formatting.patch" 2>> "$RUN/03_format.log"
-  record REVIEW "Formatting differs. Nothing was changed; the proposed change is in formatting.patch"
+  record FAIL "Formatting differs. Nothing was changed; the proposed change is in formatting.patch"
+  FAILED=$((FAILED + 1))
 fi
 step 04_lint "Lint (ruff)" ruff check .
 step 05_types "Types (mypy strict)" mypy
 step 06_layers "Architecture rules (import-linter)" lint-imports
-step 07_tests "Test suite (pytest)" python -m pytest -m "not network and not llm and not slow" \
-  --cov --cov-report=term --junitxml="$RUN/tests.xml"
-python -m pytest --collect-only -q -m "network or llm or slow" > "$RUN/07b_left_out.log" 2>&1
+run_tests() { # after the data is built, so the published-figure tests have something to read
+  step 07_tests "Test suite (pytest)" python -m pytest -m "not network and not llm and not slow" \
+    --cov --cov-report=term --junitxml="$RUN/tests.xml"
+  python -m pytest --collect-only -q -m "network or llm or slow" > "$RUN/07b_left_out.log" 2>&1
+}
 
 # ---------------------------------------------------------------- 4. Data
 if [ "$SOURCE" != "$REPO" ]; then
@@ -123,12 +152,16 @@ if [ "$SOURCE" != "$REPO" ]; then
 fi
 CACHE="$SOURCE/data/raw/http_cache"
 step 08_build "Build the clean demo data from the saved SEC files" \
-  python scripts/build_demo_bundle.py --out "$RUN/build_1" --sec-cache "$CACHE" || stop "no demo data"
+  python scripts/build_demo_bundle.py --out "$RUN/build_1" --sec-cache "$CACHE" ||
+  { run_tests; stop "no demo data"; }
 step 09_rebuild "Build it a second time" \
   python scripts/build_demo_bundle.py --out "$RUN/build_2" --sec-cache "$CACHE"
 step 10_data "Demo data: integrity, sources, privacy, same result twice" \
   python scripts/check_demo_data.py --bundle "$RUN/build_1" --rebuilt "$RUN/build_2" --out "$RUN/data.json" ||
-  stop "the demo data is not fit to publish"
+  { run_tests; stop "the demo data is not fit to publish"; }
+step 10a_filings "Every annual figure since 2021 is in the SEC filing it cites" \
+  python scripts/reconcile_filings.py --before data/processed/facts.duckdb --bundle "$RUN/build_1" \
+  --cache "$CACHE" --out "$RUN/filing_reconciliation.md"
 if [ ! -d demo_data ]; then
   cp -R "$RUN/build_1" demo_data
 elif ! python scripts/check_demo_data.py --rebuilt "$RUN/build_1" > "$RUN/10b_existing.log" 2>&1; then
@@ -139,8 +172,7 @@ fi
 if [ "$SOURCE" != "$REPO" ]; then
   cp demo_data/facts.duckdb data/processed/facts.duckdb # this copy only: the corrected figures
 fi
-step 11_published "14 figures from published annual reports" \
-  python -m pytest -q tests/integration/test_published_figures.py --junitxml="$RUN/published.xml"
+run_tests
 step 11b_references "Reference answers recalculated from the saved SEC files" \
   bash -c 'python scripts/make_financial_check.py --cache "$1" --out "$2" &&
     for v in v1 v2; do cmp "$2/financial_check_$v.jsonl" "data/eval/financial_check_$v.jsonl" || exit 1; done' \

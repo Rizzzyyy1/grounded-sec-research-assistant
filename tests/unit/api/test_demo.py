@@ -6,7 +6,6 @@ import hashlib
 import importlib.util
 import json
 import shutil
-from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -22,8 +21,6 @@ from finsight.core.schemas import Answer, FilingRef, FiscalPeriod, FormType
 from finsight.evaluation.grading import Grade, Verdict
 from finsight.evaluation.regrade import Regraded
 from finsight.indexing.sparse_index import SparseIndex
-from finsight.ingestion.edgar.cache import ResponseCache
-from finsight.ingestion.edgar.client import company_facts_url
 from finsight.ingestion.xbrl.concepts import METRICS
 from finsight.ingestion.xbrl.store import FactStore
 from finsight.processing.pipeline import read_chunks, write_chunks
@@ -64,19 +61,40 @@ def _source_facts(ctx: AgentContext, path: Path) -> None:
             store.upsert_filing(ref, local_path=LOCAL_PATH)
 
 
-def _sec_facts(ctx: AgentContext) -> Callable[[str], dict[str, Any]]:
-    """The same figures as SEC company-facts JSON, one answer per CIK."""
-    tags = {spec.name: spec.tags[0] for spec in METRICS}
-    payloads: dict[str, dict[str, Any]] = {}
-    for f in ctx.facts.sql("SELECT * FROM facts").itertuples():
-        row = {"end": f"{f.end_date:%Y-%m-%d}", "val": f.value, "form": f.form,
-               "filed": f"{f.filed:%Y-%m-%d}", "accn": f.accession}  # fmt: skip
-        if f.period_type == "duration":
-            row["start"] = f"{f.start_date:%Y-%m-%d}"
-        empty = {"cik": 1, "facts": {"us-gaap": {}}}
-        gaap = payloads.setdefault(CIKS[f.ticker], empty)["facts"]["us-gaap"]
-        gaap.setdefault(tags[f.metric], {"units": {f.unit: []}})["units"][f.unit].append(row)
-    return payloads.__getitem__
+class SavedResponses:
+    """The same figures and filings as the SEC would return them, one answer per CIK."""
+
+    def __init__(self, ctx: AgentContext) -> None:
+        tags = {spec.name: spec.tags[0] for spec in METRICS}
+        self.facts: dict[str, dict[str, Any]] = {}
+        self.filings: dict[str, list[dict[str, str]]] = {}
+        for f in ctx.facts.sql("SELECT * FROM facts").itertuples():
+            row = {"end": f"{f.end_date:%Y-%m-%d}", "val": f.value, "form": f.form,
+                   "filed": f"{f.filed:%Y-%m-%d}", "accn": f.accession}  # fmt: skip
+            if f.period_type == "duration":
+                row["start"] = f"{f.start_date:%Y-%m-%d}"
+            empty = {"cik": 1, "facts": {"us-gaap": {}}}
+            gaap = self.facts.setdefault(CIKS[f.ticker], empty)["facts"]["us-gaap"]
+            gaap.setdefault(tags[f.metric], {"units": {f.unit: []}})["units"][f.unit].append(row)
+        for r in ctx.facts.filings().itertuples():
+            self.filings.setdefault(CIKS[r.ticker], []).append(
+                {"accessionNumber": r.accession, "form": r.form, "primaryDocument": r.primary_doc,
+                 "filingDate": f"{r.filed:%Y-%m-%d}", "reportDate": f"{r.period_of_report:%Y-%m-%d}"}
+            )  # fmt: skip
+
+    def ticker_to_cik(self, ticker: str) -> str:
+        return CIKS[ticker]
+
+    def get_company_facts(self, cik: str) -> dict[str, Any]:
+        return self.facts[cik]
+
+    def get_submissions(self, cik: str) -> dict[str, Any]:
+        rows = self.filings.get(cik, [])
+        recent = {k: [r[k] for r in rows] for k in (rows[0] if rows else {})}
+        return {"name": "Example Inc.", "filings": {"recent": recent, "files": []}}
+
+    def get_submissions_page(self, name: str) -> dict[str, Any]:
+        raise AssertionError(f"no older page {name} is expected")
 
 
 def _with_facts(ctx: AgentContext) -> Universe:
@@ -100,7 +118,7 @@ def demo_root(
     index.save(bundle / "bm25")
     _source_facts(ctx, tmp_path / "source.duckdb")
     bundle_script.export_facts(
-        tmp_path / "source.duckdb", bundle / "facts.duckdb", _with_facts(ctx), _sec_facts(ctx)
+        tmp_path / "source.duckdb", bundle / "facts.duckdb", _with_facts(ctx), SavedResponses(ctx)
     )
     return root
 
@@ -126,19 +144,57 @@ def test_a_wrong_stored_fact_is_corrected_from_the_sec_responses(
         store._con.execute("UPDATE facts SET value = 1 WHERE ticker = 'AAPL'")
     universe = _with_facts(ctx)
     bundle_script.export_facts(
-        tmp_path / "s.duckdb", tmp_path / "out.duckdb", universe, _sec_facts(ctx)
+        tmp_path / "s.duckdb", tmp_path / "out.duckdb", universe, SavedResponses(ctx)
     )
     with FactStore(tmp_path / "out.duckdb") as out:
         fact = out.get_fact("AAPL", "revenue", 2024)
     assert fact is not None and fact.value == 391_035e6
 
 
-def test_a_missing_sec_response_stops_the_build(tmp_path: Path, bundle_script: ModuleType) -> None:
-    read = bundle_script.saved_sec_facts(tmp_path)
-    with pytest.raises(SystemExit, match="missing"):
-        read("0000320193")
-    ResponseCache(tmp_path).put(company_facts_url("0000320193"), b'{"cik": 320193}')
-    assert read("0000320193") == {"cik": 320193}
+def test_every_fact_gets_its_filing_even_if_the_old_catalogue_lacks_it(
+    ctx: AgentContext, tmp_path: Path, bundle_script: ModuleType
+) -> None:
+    """The first real build failed here: new facts were paired with an older list of filings."""
+    _source_facts(ctx, tmp_path / "s.duckdb")
+    with FactStore(tmp_path / "s.duckdb") as store:
+        store._con.execute("DELETE FROM filings")
+    out_path = tmp_path / "out.duckdb"
+    bundle_script.export_facts(
+        tmp_path / "s.duckdb", out_path, _with_facts(ctx), SavedResponses(ctx)
+    )
+    with FactStore(out_path) as out:
+        assert all(not out.uncatalogued_fact_accessions(t) for t in out.tickers())
+        listed = out.filings()
+        assert listed["url"].str.startswith("https://www.sec.gov/Archives/").all()
+        assert listed["sha256"].isna().all()  # none was downloaded, so none claims to be searchable
+
+
+def test_a_filing_the_sec_does_not_list_is_left_unlinked_not_guessed(
+    ctx: AgentContext, tmp_path: Path, bundle_script: ModuleType
+) -> None:
+    _source_facts(ctx, tmp_path / "s.duckdb")
+    sec = SavedResponses(ctx)
+    gone = sec.filings[CIKS["AAPL"]].pop()["accessionNumber"]
+    out_path = tmp_path / "out.duckdb"
+    bundle_script.export_facts(tmp_path / "s.duckdb", out_path, _with_facts(ctx), sec)
+    with FactStore(out_path) as out:
+        assert out.uncatalogued_fact_accessions("AAPL") <= {gone}
+        assert gone not in set(out.filings()["accession"])
+        assert out.count("facts") == ctx.facts.count("facts")  # the figures themselves are kept
+
+
+def test_a_downloaded_report_without_sec_metadata_stops_the_build(
+    ctx: AgentContext, tmp_path: Path, bundle_script: ModuleType
+) -> None:
+    _source_facts(ctx, tmp_path / "s.duckdb")
+    with FactStore(tmp_path / "s.duckdb") as store:
+        store._con.execute("UPDATE filings SET sha256 = 'x', size_bytes = 1")
+    sec = SavedResponses(ctx)
+    sec.filings.clear()
+    with pytest.raises(SystemExit, match="no saved SEC metadata"):
+        bundle_script.export_facts(
+            tmp_path / "s.duckdb", tmp_path / "out.duckdb", _with_facts(ctx), sec
+        )
 
 
 def test_two_builds_have_the_same_content(demo_root: Path, bundle_script: ModuleType) -> None:

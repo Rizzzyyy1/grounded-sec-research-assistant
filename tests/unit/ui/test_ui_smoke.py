@@ -205,9 +205,7 @@ def test_ask_page_renders_a_fact_citation_without_a_form_or_item(
     assert any("[S1] AAPL FY2024 - revenue (XBRL)" in e.label for e in at.expander)
 
 
-@pytest.mark.parametrize(
-    "page", ["1_Ask", "2_Company_Explorer", "3_Compare", "4_Filing_Search"]
-)
+@pytest.mark.parametrize("page", ["1_Ask", "2_Company_Explorer", "3_Compare", "4_Filing_Search"])
 def test_an_unreachable_service_gives_a_readable_message(
     page: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -228,7 +226,11 @@ def test_overview_shows_the_latest_year_with_changes() -> None:
     at = run("pages/2_Company_Explorer.py")
     assert not at.exception and at.selectbox[1].value == 2024
     revenue = at.metric[0]
-    assert (revenue.label, revenue.value, revenue.delta) == ("Revenue", "$2,024.0B", "5.0% vs FY2023")
+    assert (revenue.label, revenue.value, revenue.delta) == (
+        "Revenue",
+        "$2,024.0B",
+        "5.0% vs FY2023",
+    )
 
 
 def test_overview_first_year_has_no_change_to_show() -> None:
@@ -252,6 +254,27 @@ def test_filing_search_lists_passages_and_handles_no_match() -> None:
     at.text_input[0].set_value("nothing here")
     press(at, "Search")
     assert "No passages contain those words" in shown(at)
+
+
+@pytest.mark.parametrize(("choice", "sent"), [("All years", None), ("FY2023", 2023)])
+def test_filing_search_sends_the_chosen_year(
+    choice: str, sent: int | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[int | None] = []
+
+    class Recorder(StubClient):
+        def search(
+            self, query: str, ticker: str | None = None, year: int | None = None, k: int = 8
+        ) -> list[dict[str, Any]]:
+            asked.append(year)
+            return super().search(query, ticker, year, k)
+
+    monkeypatch.setattr("finsight.ui.client.ApiClient", Recorder)
+    at = run("pages/4_Filing_Search.py")
+    at.text_input[0].set_value("export controls")
+    at.selectbox[1].set_value(choice)
+    press(at, "Search")
+    assert not at.exception and asked == [sent]
 
 
 def test_evaluation_page_handles_no_reports_yet(

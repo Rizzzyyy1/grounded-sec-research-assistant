@@ -108,7 +108,9 @@ with st.spinner("Working on it..."):
     try:
         result = api.query(question.strip(), mode)
     except ApiError as exc:
-        st.error("That question could not be answered because of an error. Please try rephrasing it.")
+        st.error(
+            "That question could not be answered because of an error. Please try rephrasing it."
+        )
         st.caption(f"Details: {exc}")
         st.stop()
 
@@ -148,7 +150,7 @@ if answer["tool_calls"]:
                 ]
             ),
             hide_index=True,
-            )
+        )
 cost = answer["usage"]["cost_usd"]
 st.caption(
     f"Answered in {answer['latency_ms']:.0f} ms"

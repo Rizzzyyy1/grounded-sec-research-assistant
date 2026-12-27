@@ -31,7 +31,7 @@ streamlit run streamlit_app.py
 ```
 
 `demo_data/` holds public SEC data only. The builder parses the facts again from the saved SEC
-responses, leaves out local file paths, writes `manifest.json` with row counts and checksums, and stops if a
+responses, lists every filing they cite, leaves out local file paths, writes `manifest.json` with row counts and checksums, and stops if a
 local path, personal email address or key is left in any file. `scripts/check_demo_data.py` checks the result.
 
 ## Deploy

@@ -6,8 +6,11 @@ module is caught immediately, long before the module is implemented.
 
 from __future__ import annotations
 
+import ast
 import importlib
+import importlib.util
 import pkgutil
+from pathlib import Path
 
 import pytest
 
@@ -27,6 +30,12 @@ def test_there_are_many_modules() -> None:
 @pytest.mark.parametrize("name", _all_modules())
 def test_module_imports_and_has_docstring(name: str) -> None:
     if name.startswith("finsight.ui.") or name == "finsight.cli":
-        pytest.skip("UI modules pull optional deps; CLI is covered by test_cli")
-    module = importlib.import_module(name)
-    assert module.__doc__ and module.__doc__.strip(), f"{name} needs a module docstring"
+        # These need optional packages, so read them instead; test_ui_* and test_cli import them.
+        spec = importlib.util.find_spec("finsight")
+        assert spec is not None and spec.origin is not None
+        path = Path(spec.origin).parent.joinpath(*name.split(".")[1:])
+        source = path / "__init__.py" if path.is_dir() else path.with_suffix(".py")
+        doc = ast.get_docstring(ast.parse(source.read_text(encoding="utf-8")))
+    else:
+        doc = importlib.import_module(name).__doc__
+    assert doc and doc.strip(), f"{name} needs a module docstring"

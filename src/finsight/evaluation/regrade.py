@@ -76,9 +76,7 @@ def recompute(a: QueryAnalysis, facts: FactStore) -> float | None:
     return _value(facts, a.tickers[0], metric, years[-1])
 
 
-def reference_is_verified(
-    example: GoldExample, facts: FactStore, analyzer: QueryAnalyzer
-) -> bool:
+def reference_is_verified(example: GoldExample, facts: FactStore, analyzer: QueryAnalyzer) -> bool:
     expected = example.expected.numeric
     if expected is None:
         return True  # a refusal or a name: nothing to recompute

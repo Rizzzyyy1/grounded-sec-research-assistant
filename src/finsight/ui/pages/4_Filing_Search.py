@@ -11,7 +11,10 @@ st.set_page_config(page_title="FinSight - SEC filing search", layout="wide")
 st.title("SEC filing search")
 
 ALL = "All"
-TEXT_YEARS = (2025, 2024, 2023, 2022, 2021)
+YEARS: dict[str, int | None] = {
+    "All years": None,
+    **{f"FY{y}": y for y in range(2025, 2020, -1)},
+}
 
 api = ApiClient()
 try:
@@ -21,7 +24,9 @@ except ApiError as exc:
     st.error("Filing search is not available right now. Please reload the page.")
     st.caption(f"Details: {exc}")
     st.stop()
-st.caption(f"**{SEARCH if embedding.startswith('none') else 'LIVE DOCUMENT SEARCH'}** in 60 annual reports (10-K)")
+st.caption(
+    f"**{SEARCH if embedding.startswith('none') else 'LIVE DOCUMENT SEARCH'}** in 60 annual reports (10-K)"
+)
 
 with st.form("search"):
     words = st.text_input("Words to look for", max_chars=300, placeholder="export controls")
@@ -29,9 +34,7 @@ with st.form("search"):
     ticker = left.selectbox(
         "Company", [ALL, *companies], format_func=lambda t: companies.get(t, "All companies")
     )
-    year = right.selectbox(
-        "Fiscal year", [ALL, *TEXT_YEARS], format_func=lambda y: "All years" if y == ALL else f"FY{y}"
-    )
+    year = right.selectbox("Fiscal year", list(YEARS))
     go = st.form_submit_button("Search", type="primary")
 
 if not go:
@@ -40,9 +43,7 @@ if len(words.strip()) < 3:
     st.info("Type at least three characters.")
     st.stop()
 try:
-    found = api.search(
-        words.strip(), None if ticker == ALL else ticker, None if year == ALL else int(year)
-    )
+    found = api.search(words.strip(), None if ticker == ALL else ticker, YEARS[year])
 except ApiError as exc:
     st.error("That search could not be completed. Please try other words.")
     st.caption(f"Details: {exc}")

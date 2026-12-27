@@ -103,6 +103,9 @@ These are the details that separate a demo from a system a financial analyst wou
     holds only acquired projects ($109M against $14,665M for 2025).
 16. **Per-share values change basis at a stock split.** A 10-K restates only three years, so older years keep
     pre-split values. Split dates are in `configs/universe.yaml` and comparisons across one are refused.
+17. **The newest value of a year-end balance is often in a 10-Q.** Each quarterly report repeats the last
+    year-end balance sheet, so an annual figure can cite a filing outside any list of 10-Ks. The demo
+    builder looks up every filing the figures cite in the SEC's filing index.
 
 ## 5. Coverage report (Phase 1 deliverable)
 

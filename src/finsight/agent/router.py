@@ -66,7 +66,9 @@ _GROWTH = re.compile(
 _EACH_YEAR = re.compile(
     r"\b(?:last|past|previous) (\w+) (?:fiscal |financial )?years\b|\b(?:each|every|by) year\b", re.IGNORECASE
 )  # fmt: skip
-_EXTREME = re.compile(r"\b(?:lowest|highest|best|worst|peak|record|smallest|largest)\b", re.IGNORECASE)
+_EXTREME = re.compile(
+    r"\b(?:lowest|highest|best|worst|peak|record|smallest|largest)\b", re.IGNORECASE
+)
 _NUMBER_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5}
 _DIFFERENCE = re.compile(
     r"\bhow much (?:bigger|higher|larger|greater|more|smaller|lower|less)\b|\bdifference\b|\bgap\b",
@@ -137,7 +139,7 @@ _ASKS_WHO_OR_WHY = re.compile(r"^\W*(?:who|where|when|why)\b", re.IGNORECASE)
 UNSUPPORTED = (
     "I can look up reported figures, compare companies and quote their annual reports, but I can't "
     "tell which of those this question needs. I don't give opinions, ratings or forecasts. Try "
-    "\"What was Apple's net income in 2024?\" or \"What risks did Nvidia disclose?\""
+    '"What was Apple\'s net income in 2024?" or "What risks did Nvidia disclose?"'
 )
 NO_SUCH_FIGURE = (
     "I don't have that figure. I can calculate reported totals such as revenue, net income, cash flow, "
@@ -373,8 +375,10 @@ class ToolRouterAgent:
             raise _Clarify("Which figure would you like? For example revenue, net income or operating margin.")  # fmt: skip
         if len(a.metrics) > _MAX_METRICS:
             run.notes.append(f"Only the first {_MAX_METRICS} figures are shown.")
-        if _EACH_YEAR.search(a.query) or (_EXTREME.search(a.query) and len(a.fiscal_years) != 1) or (
-            _EXTREME.search(a.query) and _SINCE.search(a.query)
+        if (
+            _EACH_YEAR.search(a.query)
+            or (_EXTREME.search(a.query) and len(a.fiscal_years) != 1)
+            or (_EXTREME.search(a.query) and _SINCE.search(a.query))
         ):
             return "\n\n".join(self._by_year(a, run, ticker, m) for m in metrics)
         trend = a.query_type is QueryType.TREND or len(a.fiscal_years) >= 2
@@ -399,7 +403,9 @@ class ToolRouterAgent:
         label = _words(metric)
         if metric in RATIOS:
             for year in years:
-                p = run.call("compute_ratio", {"ticker": ticker, "ratio": metric, "fiscal_year": year})
+                p = run.call(
+                    "compute_ratio", {"ticker": ticker, "ratio": metric, "fiscal_year": year}
+                )
                 label = p["label"]
                 found.append((year, p["value"], _cited(p["formatted"], p["cite_as"])))
         else:
@@ -470,7 +476,7 @@ class ToolRouterAgent:
         if match is None or not a.fiscal_years or metric in RATIOS:
             raise _Clarify(
                 "For a quarterly figure, please give the quarter and fiscal year, for example "
-                "\"Apple's revenue in Q2 2024\". Ratios are available for full years only."
+                '"Apple\'s revenue in Q2 2024". Ratios are available for full years only.'
             )
         number = int(match[1]) if match[1] else _ORDINALS[match[2].lower()]
         period, year = FiscalPeriod(f"Q{number}"), a.fiscal_years[-1]
@@ -493,10 +499,12 @@ class ToolRouterAgent:
         years = run.years(ticker, metric)
         if year not in years:
             span = ", ".join(str(y) for y in years)
-            raise ToolError(f"{run.company(ticker)}'s {_words(metric)} is available for fiscal {span}")
+            raise ToolError(
+                f"{run.company(ticker)}'s {_words(metric)} is available for fiscal {span}"
+            )
 
     # ------------------------------------------------------------------ change over time
-    def _period(self, a: QueryAnalysis, run: _Run, years: list[int]) -> tuple[int, int, str]:
+    def _period(self, a: QueryAnalysis, years: list[int]) -> tuple[int, int, str]:
         """(first, last, note) for a growth question, saying which years were assumed."""
         asked = a.fiscal_years
         if len(asked) >= 2:
@@ -512,7 +520,7 @@ class ToolRouterAgent:
         return years[-2], years[-1], f"No years were given, so this compares the latest two in the dataset, fiscal {years[-2]} and {years[-1]}. Newer filings may exist."  # fmt: skip
 
     def _growth(self, a: QueryAnalysis, run: _Run, ticker: str, metric: str) -> str:
-        first, last, note = self._period(a, run, run.years(ticker, metric))
+        first, last, note = self._period(a, run.years(ticker, metric))
         p = run.call("compute_growth", {"ticker": ticker, "metric": metric,
                      "start_year": first, "end_year": last})  # fmt: skip
         if note and note not in run.notes:
@@ -610,7 +618,7 @@ class ToolRouterAgent:
         shared = set.intersection(*(set(run.years(t, metric)) for t in tickers))
         if len(shared) < 2:
             raise ToolError(f"these companies do not share two years of {_words(metric)}")
-        first, last, note = self._period(a, run, sorted(shared))
+        first, last, note = self._period(a, sorted(shared))
         if note:
             run.notes.append(note)
         rows = [run.call("compute_growth", {"ticker": t, "metric": metric, "start_year": first,

@@ -62,6 +62,8 @@ for a in answers:
         if a["originally_correct"] and a["grade"] != "correct":
             st.caption("The original, looser rule marked this answer correct.")
         for c in a["citations"]:
-            st.markdown(f"* [{c['source_id']}: {c['ticker']} FY{c['fiscal_year']}, sec.gov]({c['url']})")
+            st.markdown(
+                f"* [{c['source_id']}: {c['ticker']} FY{c['fiscal_year']}, sec.gov]({c['url']})"
+            )
         for w in a["warnings"]:
             st.caption(plain_dollars(f"Automatic check: {w}"))

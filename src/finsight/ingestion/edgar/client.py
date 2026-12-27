@@ -78,6 +78,14 @@ def pad_cik(cik: str | int) -> str:
     return f"{int(cik):010d}"
 
 
+def submissions_url(cik: str) -> str:
+    return f"{DATA}/submissions/CIK{pad_cik(cik)}.json"
+
+
+def submissions_page_url(name: str) -> str:
+    return f"{DATA}/submissions/{name}"
+
+
 def company_facts_url(cik: str) -> str:
     return f"{DATA}/api/xbrl/companyfacts/CIK{pad_cik(cik)}.json"
 
@@ -204,11 +212,11 @@ class EdgarClient:
 
     def get_submissions(self, cik: str) -> dict[str, Any]:
         """Company profile plus the *recent* filings table (may not reach back far enough)."""
-        return self._get_json(f"{DATA}/submissions/CIK{pad_cik(cik)}.json", ttl_s=6 * _HOUR)
+        return self._get_json(submissions_url(cik), ttl_s=6 * _HOUR)
 
     def get_submissions_page(self, name: str) -> dict[str, Any]:
         """One older-filings page, named in ``filings.files`` of the submissions document."""
-        return self._get_json(f"{DATA}/submissions/{name}", ttl_s=24 * _HOUR)
+        return self._get_json(submissions_page_url(name), ttl_s=24 * _HOUR)
 
     def get_company_facts(self, cik: str) -> dict[str, Any]:
         """Every XBRL fact the company has ever reported."""
