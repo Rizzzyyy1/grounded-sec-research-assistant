@@ -6,8 +6,8 @@ import pandas as pd
 import streamlit as st
 
 from finsight.ui.client import ApiClient, ApiError
-from finsight.ui.components.charts import lines
-from finsight.ui.components.text import CALCULATION, FIGURES, display, plain_dollars
+from finsight.ui.components.charts import CONFIG, lines
+from finsight.ui.components.text import CALCULATION, FIGURES, display, plain_dollars, why_missing
 
 st.set_page_config(page_title="FinSight - Company comparison", layout="wide")
 st.title("Company comparison")
@@ -46,28 +46,31 @@ except ApiError as exc:
     st.stop()
 
 for t in [t for t in chosen if not values[t]]:
-    reason = companies[t]["known_gaps"].get(metric, "It does not apply to this company.")
+    reason = why_missing(companies[t]["known_gaps"], metric)
     st.info(f"{companies[t]['name']} does not report {label.lower()}. {reason}")
 have = [t for t in chosen if values[t]]
 shared = sorted(set.intersection(*(set(values[t]) for t in have))) if have else []
 if len(have) < 2 or not shared:
     st.stop()
 
-st.plotly_chart(
-    lines([{"year": y, "series": t, "value": v} for t in have for y, v in sorted(values[t].items())
-           if y in shared], kind=kind),
-    key="compare",
-)  # fmt: skip
-st.caption("US dollars, billions" if kind == "usd" else label)
-
+chart = st.container()  # above the year menu, which decides the shaded year
 year = st.selectbox("Rank by fiscal year", shared[::-1], format_func=lambda y: f"FY{y}")
+rows = [
+    {"year": y, "series": t, "value": v}
+    for t in have
+    for y, v in sorted(values[t].items())
+    if y in shared
+]
+with chart:
+    st.caption(f"{label}{', US dollars, billions' if kind == 'usd' else ''}. FY{year} is shaded.")
+    st.plotly_chart(lines(rows, kind=kind, chosen=year), key="compare", config=CONFIG)
 ranked = sorted(have, key=lambda t: -values[t][year])
 st.dataframe(
     pd.DataFrame(
         [
             {
                 "Rank": i,
-                "Company": companies[t]["name"],
+                "Company": f"{companies[t]['name']} ({t})",
                 f"{label}, FY{year}": display(values[t][year], kind),
                 "Fiscal year ends (MM-DD)": companies[t]["fiscal_year_end"],
             }

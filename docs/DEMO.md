@@ -17,6 +17,8 @@ companies, against 0.897 and 0.567 for hybrid search ([summary](../reports/evalu
 bash scripts/verify_demo_mac.sh
 ```
 
+To check only the app in Chrome while fixing something, add `--browser`. That is not a release check.
+
 It only reads your existing project, and it commits, merges and pushes nothing. Each run has its own folder
 under `demo_check/runs/` with logs, screenshots, `SUMMARY.md` and a zip without personal paths. It runs the
 checks GitHub runs, builds the data twice, exports exactly the files that would be published, installs that

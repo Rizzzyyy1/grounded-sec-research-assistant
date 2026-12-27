@@ -34,12 +34,9 @@ st.warning(
     f"**{RECORDED}.** Nothing on this page is generated live. A small AI model ({saved['model']}) "
     "wrote these answers during testing, and they are shown exactly as written."
 )
-for column, (grade, label) in zip(
-    st.columns(4),
-    [(g, GRADES[g]) for g in ("correct", "incorrect", "partially_correct", "not_evaluated")],
-    strict=True,
-):
-    column.metric(label, counts[grade])
+shown = [(label, counts[g]) for g, label in GRADES.items() if counts[g]]
+for column, (label, count) in zip(st.columns(len(shown)), shown, strict=True):
+    column.metric(label, count)
 st.markdown(
     f"All {len(answers)} questions from one run are here. **{counts['correct']} of the {len(graded)} with a "
     f"reference answer are correct.** An earlier, looser rule counted {before}, because it accepted growth "
@@ -47,23 +44,47 @@ st.markdown(
     "them. These questions were reused while the system was being fixed, so this is not an independent test."
 )
 
-choice = st.radio("Show", ["All", *[v for g, v in GRADES.items() if counts[g]]], horizontal=True)
-for a in answers:
-    label = GRADES[a["grade"]]
-    if choice not in ("All", label):
-        continue
+failures = [a for a in answers if a["failed_response"]]
+flagged = [a for a in answers if a["warnings"] and not a["failed_response"]]
+st.markdown(
+    f"* **Incorrect** ({counts['incorrect']}): the answer disagrees with the SEC figures.\n"
+    f"* **Unsupported** ({len(flagged)}): an automatic check found a figure or statement without a source. "
+    "The answer can have any grade.\n"
+    f"* **Model failures** ({len(failures)}): the model wrote no answer at all. They count as not evaluated."
+)
+
+FILTERS = {f"All ({len(answers)})": answers}
+FILTERS |= {
+    f"{label} ({counts[g]})": [a for a in answers if a["grade"] == g]
+    for g, label in GRADES.items()
+    if counts[g]
+}
+FILTERS |= {f"Unsupported ({len(flagged)})": flagged, f"Model failures ({len(failures)})": failures}
+choice = st.radio("Show", list(FILTERS), horizontal=True)
+for a in FILTERS[choice]:
+    label = GRADES[a["grade"]] + (", model failure" if a["failed_response"] else "")
     with st.expander(plain_dollars(f"{label}: {a['question']}")):
         if a["failed_response"]:
-            st.error("The model printed an internal command instead of an answer.")
+            # A warning, not an error: this happened during testing, and the page itself works.
+            st.warning(
+                "**Recorded model failure.** During testing the model printed an internal command "
+                "instead of an answer. This is what it printed:"
+            )
             st.code(a["text"], language=None)
         else:
             st.markdown(plain_dollars(a["text"]))
-        st.caption(plain_dollars(f"Grade: {label}. {a['reason'][0].upper()}{a['reason'][1:]}."))
+        st.caption(
+            plain_dollars(
+                f"Grade: {GRADES[a['grade']]}. {a['reason'][0].upper()}{a['reason'][1:]}."
+            )
+        )
         if a["originally_correct"] and a["grade"] != "correct":
             st.caption("The original, looser rule marked this answer correct.")
         for c in a["citations"]:
             st.markdown(
                 f"* [{c['source_id']}: {c['ticker']} FY{c['fiscal_year']}, sec.gov]({c['url']})"
             )
+        if a["warnings"] and not a["failed_response"]:
+            st.info("**Unsupported.** An automatic check could not match this to a source:")
         for w in a["warnings"]:
             st.caption(plain_dollars(f"Automatic check: {w}"))

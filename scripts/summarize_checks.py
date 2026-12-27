@@ -62,6 +62,27 @@ def published_figures_ran(path: Path) -> bool:
     return bool(cases) and all(case.find("skipped") is None for case in cases)
 
 
+def chrome(browser: dict[str, Any] | None) -> list[str]:
+    out = ["## Chrome", ""]
+    if browser:
+        out += ["| Step | Result | Seconds |", "|---|---|---|"]
+        out += [f"| {c['check']} | {'pass' if c['ok'] else 'FAIL: ' + c['detail']} | {c['seconds']} |"
+                for c in browser["checks"]]  # fmt: skip
+        out += ["", f"Chrome {browser['chrome']}. Unexplained requests or errors: "
+                f"{len(browser['unexplained'])}", ""]  # fmt: skip
+        out += [f"* {line}" for line in browser["unexplained"]]
+        known = {(f["status"] or f["reason"], f["type"], f["url"], f["explanation"])
+                 for f in browser["failed_requests"] if f["explanation"]}  # fmt: skip
+        if known:
+            out += ["Failed requests with a known, harmless cause:", "",
+                    "| Result | Type | Address | Why |", "|---|---|---|---|"]  # fmt: skip
+            out += [f"| {' | '.join(str(x) for x in row)} |" for row in sorted(known, key=str)]
+        out.append("")
+    else:
+        out += ["Not run.", ""]
+    return out
+
+
 def render(run: Path) -> str:
     results = (
         (run / "results.txt").read_text(encoding="utf-8") if (run / "results.txt").is_file() else ""
@@ -69,9 +90,11 @@ def render(run: Path) -> str:
     failed = [line for line in results.splitlines() if line.startswith(("FAIL", "STOPPED"))]
     missing = [line for line in results.splitlines() if line.startswith(("REVIEW", "NOT RUN"))]
     finished = "RUN COMPLETE" in results
+    quick = (run / "mode.txt").is_file()
     evidence = ("tests.xml", "data.json", "verification.json", "browser.json")
+    evidence = evidence[-1:] if quick else evidence
     absent = [name for name in evidence if not (run / name).is_file()]
-    if not absent and not published_figures_ran(run / "tests.xml"):
+    if not quick and not absent and not published_figures_ran(run / "tests.xml"):
         absent = ["the published-figure tests, which were skipped"]
     if finished and not failed and absent:
         verdict = f"FAILED: nothing was recorded for {', '.join(absent)}"
@@ -83,6 +106,8 @@ def render(run: Path) -> str:
         verdict = f"PASSED, with {len(missing)} item(s) to look at"
     else:
         verdict = "PASSED"
+    if quick:
+        verdict += ". Browser only: this is not a release check"
     out = [f"# FinSight verification: {verdict}", "", "```", results.strip(), "```", ""]
     out += ["## Test suite", "", *tests(run / "tests.xml"), ""]
     total = [x for x in _lines(run / "07_tests.log") if x.startswith("TOTAL")]
@@ -123,15 +148,7 @@ def render(run: Path) -> str:
                 "runs in the demo, so none of this measures AI response time.", ""]  # fmt: skip
     else:
         out += ["Not run.", ""]
-    browser = load(run / "browser.json")
-    out += ["## Chrome", ""]
-    if browser:
-        out += ["| Step | Result | Seconds |", "|---|---|---|"]
-        out += [f"| {c['check']} | {'pass' if c['ok'] else 'FAIL: ' + c['detail']} | {c['seconds']} |"
-                for c in browser["checks"]]  # fmt: skip
-        out += ["", f"Browser console errors: {len(browser['browser_console_errors'])}", ""]
-    else:
-        out += ["Not run.", ""]
+    out += chrome(load(run / "browser.json"))
     return "\n".join(out)
 
 

@@ -183,7 +183,9 @@ def click(at: Any, label: str) -> None:
 
 
 def example_button(at: Any) -> str:
-    click(at, "How much did Microsoft's revenue grow from 2023 to 2025?")
+    click(at, "Microsoft's revenue growth, 2023 to 2025")
+    asked = at.text_input[0].value
+    expect(asked == "How much did Microsoft's revenue grow from 2023 to 2025?", asked)
     text = " ".join(m.value for m in at.markdown)
     expect("32.9%" in text and "\\$281,724 million" in text, text[-400:])
     return "answer shown"
@@ -214,8 +216,36 @@ def filing_search(at: Any) -> str:
     return str(at.expander[0].label)
 
 
+def ranking(at: Any) -> str:
+    """Every figure can be compared, and the ranking follows the chosen year."""
+    every_figure(at)
+    at.selectbox[0].select("revenue").run()
+    seen = {}
+    for year in (2025, 2021):
+        at.selectbox[1].select(year).run()
+        table = at.dataframe[0].value
+        column = next(c for c in table.columns if c == f"Revenue, FY{year}")
+        amounts = [float(v.strip("$B").replace(",", "")) for v in table[column]]
+        expect(amounts == sorted(amounts, reverse=True), f"not in order: {amounts}")
+        seen[year] = dict(zip(table["Company"], amounts, strict=True))
+    expect(seen[2025]["Apple Inc. (AAPL)"] == 416.2, str(seen))
+    expect(seen[2021]["Apple Inc. (AAPL)"] == 365.8, str(seen))
+    return str(seen)
+
+
 def recorded(at: Any) -> str:
-    expect(len(at.expander) == 49, f"{len(at.expander)} answers")
+    """All 49 answers, word for word, with their grades; model failures are not app errors."""
+    saved = json.loads((ROOT / "demo_data" / "saved_answers.json").read_text(encoding="utf-8"))
+    answers = saved["answers"]
+    expect(len(at.expander) == len(answers) == 49, f"{len(at.expander)} answers")
+    for a, box in zip(answers, at.expander, strict=True):
+        body = box.code[0].value if a["failed_response"] else box.markdown[0].value
+        words = a["text"] if a["failed_response"] else a["text"].replace("$", "\\$")
+        expect(body.strip() == words.strip(), f"changed: {a['question']}")
+        grade = a["grade"].replace("_", " ").capitalize()
+        expect(box.label.startswith(grade), f"{box.label} is graded {grade}")
+        failure = any("Recorded model failure" in w.value for w in box.warning)
+        expect(failure is a["failed_response"], f"failure note is wrong: {a['question']}")
     shown = {m.label: m.value for m in at.metric}
     expect(shown.get("Correct") == "26" and shown.get("Incorrect") == "8", str(shown))
     expect(any("RECORDED AI RESPONSES" in w.value for w in at.warning), "label missing")
@@ -283,7 +313,7 @@ def check_pages(report: Report, url: str) -> None:
     report.check(
         "page: Company overview", lambda: open_page("2_Company_Explorer.py", every_company)
     )
-    report.check("page: Company comparison", lambda: open_page("3_Compare.py", every_figure))
+    report.check("page: Company comparison", lambda: open_page("3_Compare.py", ranking))
     report.check("page: SEC filing search", lambda: open_page("4_Filing_Search.py", filing_search))
     report.check("page: Recorded AI answers", lambda: open_page("5_Saved_AI_Answers.py", recorded))
     report.check("page: Evaluation", lambda: open_page("6_Evaluation.py"))

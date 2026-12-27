@@ -19,7 +19,7 @@ def source_label(c: dict[str, Any]) -> str:
 def show_sources(citations: list[dict[str, Any]]) -> None:
     if not citations:
         return
-    st.subheader("SEC sources")
+    st.markdown("#### SEC sources")
     for c in citations:
         with st.expander(source_label(c)):
             st.markdown(plain_dollars(c["quote"]))

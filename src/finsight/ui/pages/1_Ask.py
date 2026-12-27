@@ -11,14 +11,15 @@ from finsight.ui.components.text import CALCULATION, RECORDED, SEARCH, plain_dol
 
 st.set_page_config(page_title="FinSight - Research assistant", layout="wide")
 
-EXAMPLES = [
-    "How much did Microsoft's revenue grow from 2023 to 2025?",
-    "Compare Apple and Microsoft",
-    "What was Nvidia's latest net income?",
-    "How has Amazon's revenue changed over time?",
-    "What legal proceedings did Johnson & Johnson report in 2024?",
-    "Should I put my savings in Tesla?",
-]
+#: Short labels, because a button cuts off a long one. The full question appears in the box.
+EXAMPLES = {
+    "Microsoft's revenue growth, 2023 to 2025": "How much did Microsoft's revenue grow from 2023 to 2025?",
+    "Compare Apple and Microsoft": "Compare Apple and Microsoft",
+    "Nvidia's latest net income": "What was Nvidia's latest net income?",
+    "Amazon's revenue over time": "How has Amazon's revenue changed over time?",
+    "J&J's legal proceedings in 2024": "What legal proceedings did Johnson & Johnson report in 2024?",
+    "Should I put my savings in Tesla?": "Should I put my savings in Tesla?",
+}
 
 
 def use_example(question: str) -> None:
@@ -53,7 +54,7 @@ for column, (name, what) in zip(
     ],
     strict=True,
 ):
-    with column.container(border=True):
+    with column.container(border=True, height="stretch"):
         st.markdown(f"**{name}**")
         st.caption(what)
 
@@ -66,9 +67,10 @@ if not is_demo:
     st.sidebar.caption(f"Agent/auto LLM: **{llm_provider}**")
 
 st.markdown("**Try an example**")
-for row in (EXAMPLES[:3], EXAMPLES[3:]):
-    for column, example in zip(st.columns(3), row, strict=True):
-        column.button(example, on_click=use_example, args=(example,), width="stretch")
+labels = list(EXAMPLES)
+for pair in zip(labels[::2], labels[1::2], strict=True):
+    for column, example in zip(st.columns(2), pair, strict=True):
+        column.button(example, on_click=use_example, args=(EXAMPLES[example],), width="stretch")
 
 with st.form("ask"):
     question = st.text_input(
@@ -151,9 +153,9 @@ if answer["tool_calls"]:
             ),
             hide_index=True,
         )
-cost = answer["usage"]["cost_usd"]
+cost, ms = answer["usage"]["cost_usd"], answer["latency_ms"]
 st.caption(
-    f"Answered in {answer['latency_ms']:.0f} ms"
+    f"Answered in {'less than 1' if ms < 1 else f'{ms:.0f}'} ms"
     + (f" - model cost \\${cost:.4f}" if cost else "")
     + f". {plain_dollars(result['disclaimer'])}"
 )

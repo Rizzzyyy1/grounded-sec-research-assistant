@@ -3,6 +3,8 @@
 #
 #   bash scripts/verify_demo_mac.sh                      data comes from ~/Projects/finsight
 #   FINSIGHT_SOURCE=/path/to/finsight bash scripts/verify_demo_mac.sh
+#   bash scripts/verify_demo_mac.sh --browser            only the app in Chrome, in about two minutes;
+#                                                        for troubleshooting, not for a release
 #   FINSIGHT_NO_OPEN=1 bash scripts/verify_demo_mac.sh   do not leave the app open at the end
 #
 # What it does not do: it never writes to the source folder, never commits, merges, pushes or
@@ -17,6 +19,11 @@ RUN="$REPO/demo_check/runs/$(date +%Y%m%d-%H%M%S)"
 RELEASE="$RUN/release"
 mkdir -p "$RUN"
 unset ANTHROPIC_API_KEY
+FULL=1
+if [ "${1:-}" = "--browser" ]; then
+  FULL=""
+  echo browser > "$RUN/mode.txt"
+fi
 APP=""
 FAILED=0
 TOOLS="$REPO/.venv-demo/bin"
@@ -136,6 +143,9 @@ else
 fi
 python -m pip freeze > "$RUN/packages.txt" 2> /dev/null
 
+if [ -z "$FULL" ]; then
+  [ -f demo_data/facts.duckdb ] || stop "there is no demo_data yet. Run this without --browser first"
+else
 # ---------------------------------------------------------------- 3. Code checks, as GitHub runs them
 if ruff format --check . > "$RUN/03_format.log" 2>&1; then
   record PASS "Formatting (ruff format)"
@@ -191,6 +201,7 @@ step 12_regrade "Re-grade the recorded AI answers; same result as the committed 
   bash -c 'cp reports/grading_comparison.md "$1/committed.md" && python scripts/regrade_saved_run.py &&
     cmp "$1/committed.md" reports/grading_comparison.md; code=$?
     cp "$1/committed.md" reports/grading_comparison.md; exit $code' _ "$RUN"
+fi
 
 # ---------------------------------------------------------------- 5. Exactly what would be published
 # Tracked files plus demo_data, exported through a throwaway index: ignored files cannot slip in,
@@ -217,8 +228,10 @@ step 14_deploy "Clean copy: install from requirements.txt only" \
 step 14b_database "Clean copy: its own DuckDB can open the published database" \
   python scripts/check_database.py demo_data/facts.duckdb --requirements requirements.txt ||
   stop "the published database does not open in the released app"
-step 15_demo "Clean copy: 109 financial questions, 140 others, every page, benchmark" \
-  env -u FINSIGHT_SOURCE python scripts/verify_demo.py --out "$RUN"
+if [ -n "$FULL" ]; then
+  step 15_demo "Clean copy: 109 financial questions, 140 others, every page, benchmark" \
+    env -u FINSIGHT_SOURCE python scripts/verify_demo.py --out "$RUN"
+fi
 
 PORT="${FINSIGHT_DEMO_PORT:-8599}"
 while curl -s -o /dev/null --max-time 2 "http://localhost:$PORT/"; do PORT=$((PORT + 1)); done

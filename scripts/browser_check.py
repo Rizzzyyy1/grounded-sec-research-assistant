@@ -4,6 +4,9 @@
 
 Needs ``pip install playwright`` and an installed Google Chrome (or ``playwright install chromium``).
 Every page is checked for Python errors, missing content, sideways scrolling and browser errors.
+
+A chart counts as working only if Chrome drew one visible mark per figure, and the plotted values, the
+legend and every hover label equal figures read here straight from the published database.
 """
 
 from __future__ import annotations
@@ -11,13 +14,16 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import re
 import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
-from urllib.parse import urljoin
+from typing import Any
+from urllib.parse import urljoin, urlsplit
 
-from playwright.sync_api import Error, Page, sync_playwright
+import duckdb
+from playwright.sync_api import ConsoleMessage, Error, Page, Response, sync_playwright
 
 WAIT = 60_000
 PAGES = {
@@ -29,6 +35,158 @@ PAGES = {
     "Evaluation and methodology": "Evaluation and methodology",
 }
 ERRORS = "[data-testid=stException], [data-testid=stAlertContentError]"
+
+
+Series = dict[str, dict[str, float]]  # name in the legend -> "FY2024" -> plotted value
+
+#: What one Plotly chart holds and what Chrome drew. Uses only Plotly's documented structure.
+READ_CHART = """el => {
+  const texts = s => [...el.querySelectorAll(s)].map(e => e.textContent.trim());
+  const size = e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
+  const marks = [...el.querySelectorAll('.barlayer .point path, .scatterlayer .points path')];
+  const box = el.getBoundingClientRect();
+  return {
+    series: el._fullData.map(t => ({name: t.name, x: Array.from(t.x), y: Array.from(t.y)})),
+    marks: marks.filter(size).length,
+    legend: texts('.infolayer .legend text'),
+    years: texts('.xtick text'), scale: texts('.ytick text'),
+    shaded: (el.layout.shapes || []).map(s => (s.x0 + s.x1) / 2),
+    left: box.left, right: box.right, width: window.innerWidth,
+  };
+}"""
+
+
+#: How each figure is made; the same definitions as the formulas shown on the page.
+MADE_OF = {
+    "Gross margin": ("gross_profit", "revenue"),
+    "Operating margin": ("operating_income", "revenue"),
+    "Net margin": ("net_income", "revenue"),
+    "Revenue": ("revenue", None),
+    "Net income": ("net_income", None),
+}
+
+
+class Published:
+    """Expected chart values, from the published database and not from the app being tested."""
+
+    def __init__(self, database: Path) -> None:
+        con = duckdb.connect(str(database), read_only=True)
+        try:
+            found = con.execute(
+                "SELECT ticker, metric, fiscal_year, value FROM facts "
+                "WHERE fiscal_period = 'FY' AND unit = 'USD' AND fiscal_year >= 2021"
+            ).fetchall()
+        finally:
+            con.close()
+        self.facts = {(t, m, y): float(v) for t, m, y, v in found}
+
+    def figure(self, ticker: str, label: str) -> dict[str, float]:
+        """Billions for an amount, a share for a margin; only the years that have every input."""
+        top, bottom = MADE_OF[label]
+        out = {}
+        for (t, m, year), value in sorted(self.facts.items()):
+            below = self.facts.get((ticker, bottom, year)) if bottom else 1e9
+            if (t, m) == (ticker, top) and below:
+                out[f"FY{year}"] = value / below
+        return out
+
+    def company(self, ticker: str, labels: tuple[str, ...]) -> Series:
+        return {label: s for label in labels if (s := self.figure(ticker, label))}
+
+    def compared(self, tickers: tuple[str, ...], label: str) -> Series:
+        """The comparison page shows only the years that every company has."""
+        each = {t: self.figure(t, label) for t in tickers}
+        shared = set.intersection(*(set(s) for s in each.values()))
+        return {t: {y: v for y, v in s.items() if y in shared} for t, s in each.items()}
+
+
+def shown_value(value: float, *, money: bool) -> str:
+    return f"${value:,.1f} billion" if money else f"{value:.1%}"
+
+
+def chart_problems(chart: dict[str, Any], want: Series, year: str, *, money: bool) -> list[str]:
+    """Every way in which a drawn chart differs from what it should show."""
+    out = []
+    names = [s["name"] for s in chart["series"]]
+    if names != list(want):
+        out.append(f"it shows {names}, not {list(want)}")
+    for s in chart["series"]:
+        expected = want.get(s["name"], {})
+        got = dict(zip(s["x"], s["y"], strict=True))
+        if set(got) != set(expected) or any(abs(got[y] - expected[y]) > 1e-9 for y in expected):
+            out.append(f"{s['name']} is plotted as {got}, but the database has {expected}")
+    points = sum(len(s) for s in want.values())
+    if chart["marks"] != points:
+        out.append(f"{chart['marks']} visible bars or points for {points} figures")
+    if chart["legend"] != list(want):
+        out.append(f"the legend reads {chart['legend']}")
+    years = sorted({y for s in want.values() for y in s})
+    if chart["years"] != years:
+        out.append(f"the years read {chart['years']}")
+    unit = r"\$[\d,]+B" if money else r"-?\d+%"
+    if not chart["scale"] or not all(re.fullmatch(unit, x) for x in chart["scale"]):
+        out.append(f"the scale has no clear unit: {chart['scale']}")
+    if year in years and chart["shaded"] != [years.index(year)]:
+        out.append(f"{year} is not the shaded year ({chart['shaded']})")
+    if chart["left"] < -1 or chart["right"] > chart["width"] + 1:
+        out.append("part of the chart is off the screen")
+    return out
+
+
+class Network:
+    """Every failed request and browser message, with where it came from. Nothing is dropped."""
+
+    def __init__(self, page: Page) -> None:
+        self.page = page
+        self.failed: list[dict[str, Any]] = []
+        self.messages: list[dict[str, Any]] = []
+        self.worked: set[str] = set()
+        page.on("response", self._response)
+        page.on("requestfailed", lambda r: self.failed.append(
+            {"url": r.url, "status": None, "type": r.resource_type, "page": page.url,
+             "reason": r.failure or "unknown"}))  # fmt: skip
+        page.on("console", self._console)
+        page.on("pageerror", lambda e: self.messages.append(
+            {"text": str(e)[:300], "url": "", "page": page.url}))  # fmt: skip
+
+    def _response(self, r: Response) -> None:
+        if r.status < 400:
+            self.worked.add(urlsplit(r.url).path)
+            return
+        self.failed.append({"url": r.url, "status": r.status, "type": r.request.resource_type,
+                            "page": self.page.url, "reason": r.status_text})  # fmt: skip
+
+    def _console(self, m: ConsoleMessage) -> None:
+        if m.type == "error":
+            url = str(m.location.get("url", ""))
+            self.messages.append({"text": m.text[:300], "url": url, "page": self.page.url})
+
+    def explain(self, url: str, status: int | None, reason: str) -> str | None:
+        """Why a failed request is harmless, or None. Each reason needs its own evidence."""
+        path = urlsplit(url).path
+        probe = re.fullmatch(r"/[^/]+(/_stcore/(?:health|host-config))", path)
+        if status == 404 and probe and probe.group(1) in self.worked:
+            return ("Streamlit looks for its server under the page's own address first, then at the "
+                    "root, where the same request succeeded.")  # fmt: skip
+        if status is None and reason == "net::ERR_ABORTED":
+            return "The check moved to another page before this request had finished."
+        return None
+
+    def report(self) -> tuple[list[dict[str, Any]], list[str]]:
+        for f in self.failed:
+            f["explanation"] = self.explain(f["url"], f["status"], f["reason"])
+        harmless = {f["url"] for f in self.failed if f["explanation"]}
+        for f in self.failed:
+            f["message"] = next((m["text"] for m in self.messages if m["url"] == f["url"]), "")
+        open_ = [
+            f"{f['status'] or f['reason']} {f['url']}" for f in self.failed if not f["explanation"]
+        ]
+        open_ += [
+            f"{m['text']} ({m['url'] or m['page']})"
+            for m in self.messages
+            if m["url"] not in harmless
+        ]
+        return self.failed, sorted(set(open_))
 
 
 class Browser:
@@ -84,6 +242,58 @@ class Browser:
         heading = self.page.get_by_role("heading", name=PAGES[title], exact=True)
         heading.first.wait_for(state="visible", timeout=WAIT)
 
+    def pick(self, menu: int, words: str) -> None:
+        """Choose from the page's nth drop-down menu by typing, as a visitor can."""
+        self.page.locator("[data-testid=stSelectbox]").nth(menu).locator("input").click()
+        self.page.keyboard.type(words)
+        self.page.keyboard.press("Enter")
+
+    def chart(self, nth: int, want: Series, year: str, *, money: bool) -> None:
+        """Wait until the nth chart shows exactly ``want``, or say how it differs."""
+        plots = self.page.locator("[data-testid=stPlotlyChart] .js-plotly-plot")
+        problems = ["no chart was drawn"]
+        for _ in range(60):  # 15 seconds; a chart is redrawn a moment after its menu changes
+            if plots.count() > nth:
+                with contextlib.suppress(Error):  # replaced while being read: read it again
+                    drawn = plots.nth(nth).evaluate(READ_CHART)
+                    problems = chart_problems(drawn, want, year, money=money)
+                    if not problems:
+                        return
+            self.page.wait_for_timeout(250)
+        raise AssertionError(f"chart {nth + 1}: {'; '.join(problems)}")
+
+    def charts(self, count: int) -> None:
+        found = self.page.locator("[data-testid=stPlotlyChart]").count()
+        if found != count:
+            raise AssertionError(f"{found} charts on the page, not {count}")
+
+    def hover(self, nth: int, want: Series, *, money: bool) -> None:
+        """Point at every year of a chart and read the label that appears."""
+        plot = self.page.locator("[data-testid=stPlotlyChart] .js-plotly-plot").nth(nth)
+        plot.scroll_into_view_if_needed()
+        area = plot.locator(".nsewdrag").first.bounding_box()
+        if area is None:
+            raise AssertionError("no chart area")
+        for i, year in enumerate(sorted({y for s in want.values() for y in s})):
+            tick = plot.locator(".xtick text").nth(i).bounding_box()
+            if tick is None:
+                raise AssertionError(f"{year} has no label")
+            expected = [year] + [
+                f"{name} : {shown_value(s[year], money=money)}"
+                for name, s in want.items()
+                if year in s
+            ]
+            self.page.mouse.move(tick["x"] + tick["width"] / 2, area["y"] + area["height"] / 2)
+            label: list[str] = []
+            for _ in range(20):
+                self.page.wait_for_timeout(100)
+                label = plot.locator(".hoverlayer text").all_text_contents()
+                if label == expected:
+                    break
+            if label != expected:
+                raise AssertionError(f"pointing at {year} shows {label}, not {expected}")
+        self.page.mouse.move(5, 5)
+
     def ask(self, question: str) -> None:
         box = self.page.get_by_label("Your question")
         box.fill(question)
@@ -108,7 +318,7 @@ def use_the_assistant(b: Browser, url: str) -> None:
     b.check("the app opens and is FinSight", right_app, "01_home")
     if not b.results[0]["ok"]:
         return
-    example = "How much did Microsoft's revenue grow from 2023 to 2025?"
+    example = "Microsoft's revenue growth, 2023 to 2025"
 
     def click_example() -> None:
         page.get_by_role("button", name=example).click()
@@ -176,51 +386,82 @@ def awkward_questions(b: Browser) -> None:
     b.check("a very long question still works", long_question, "05_long_question")
 
 
-def use_the_charts(b: Browser) -> None:
+MONEY = ("Revenue", "Net income")
+MARGINS = ("Gross margin", "Operating margin", "Net margin")
+THREE = ("AAPL", "MSFT", "NVDA")  # what the comparison page opens with
+
+
+def overview(b: Browser, data: Published, ticker: str, year: str) -> None:
+    b.charts(2)
+    b.chart(0, data.company(ticker, MONEY), year, money=True)
+    b.chart(1, data.company(ticker, MARGINS), year, money=False)
+
+
+def comparison(
+    b: Browser, data: Published, tickers: tuple[str, ...], figure: str, year: str
+) -> None:
+    b.charts(1)
+    b.chart(0, data.compared(tickers, figure), year, money=figure in MONEY)
+
+
+def use_the_charts(b: Browser, data: Published) -> None:
     page = b.page
 
-    def charts(count: int) -> None:
-        page.locator(".js-plotly-plot .plot").nth(count - 1).wait_for(state="visible", timeout=WAIT)
+    def open_overview() -> None:
+        b.go("Company overview")
+        overview(b, data, "AAPL", "FY2025")
 
-    b.check("company overview draws two charts",
-            lambda: (b.go("Company overview"), charts(2)), "06_overview")  # fmt: skip
+    b.check("company overview draws two charts", open_overview, "06_overview")
+
+    def point_at_overview() -> None:
+        b.hover(0, data.company("AAPL", MONEY), money=True)
+        b.hover(1, data.company("AAPL", MARGINS), money=False)
+
+    b.check("both overview charts show the right values on hover", point_at_overview)
 
     def pick_jnj() -> None:
-        page.locator("[data-testid=stSelectbox]").first.locator("input").click()
-        page.keyboard.type("Johnson")
-        page.keyboard.press("Enter")
+        b.pick(0, "Johnson")
         b.see("Health Care")
-        charts(2)
+        overview(b, data, "JNJ", "FY2025")
 
     b.check("another company can be chosen", pick_jnj, "07_overview_jnj")
 
     def pick_year() -> None:
-        page.locator("[data-testid=stSelectbox]").nth(1).locator("input").click()
-        page.keyboard.type("FY2023")
-        page.keyboard.press("Enter")
+        b.pick(1, "FY2023")
         b.see("J&J separated its consumer business")
+        overview(b, data, "JNJ", "FY2023")
 
     b.check("another year can be chosen, with J&J's caution", pick_year, "07_overview_jnj_2023")
-    b.check("company comparison draws a chart",
-            lambda: (b.go("Company comparison"), charts(1)), "08_compare")  # fmt: skip
 
-    def hover() -> None:
-        box = page.locator(".js-plotly-plot .plot").first.bounding_box()
-        if box is None:
-            raise AssertionError("no chart area")
-        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-        page.locator(".hoverlayer .legend, .hoverlayer .hovertext").first.wait_for(timeout=5000)
+    def open_comparison() -> None:
+        b.go("Company comparison")
+        comparison(b, data, THREE, "Revenue", "FY2025")
 
-    b.check("charts show values on hover", hover)
+    b.check("company comparison draws a chart", open_comparison, "08_compare")
+    b.check("charts show values on hover",
+            lambda: b.hover(0, data.compared(THREE, "Revenue"), money=True), "08_compare_hover")  # fmt: skip
 
     def other_figure() -> None:
-        page.locator("[data-testid=stSelectbox]").first.locator("input").click()
-        page.keyboard.type("Net margin")
-        page.keyboard.press("Enter")
-        b.see("Net margin, FY")
-        charts(1)
+        b.pick(0, "Net margin")
+        comparison(b, data, THREE, "Net margin", "FY2025")
+        b.hover(0, data.compared(THREE, "Net margin"), money=False)
 
     b.check("another figure can be compared", other_figure, "08_compare_net_margin")
+
+    def other_year() -> None:
+        b.pick(1, "FY2023")
+        comparison(b, data, THREE, "Net margin", "FY2023")
+
+    b.check("another year can be ranked", other_year, "08_compare_2023")
+
+    def fourth_company() -> None:
+        page.locator("[data-testid=stMultiSelect] input").first.click()
+        page.keyboard.type("Coca")
+        page.keyboard.press("Enter")
+        page.keyboard.press("Escape")
+        comparison(b, data, (*THREE, "KO"), "Net margin", "FY2023")
+
+    b.check("a fourth company can be added", fourth_company, "08_compare_four")
 
 
 def search_and_records(b: Browser) -> None:
@@ -241,18 +482,44 @@ def search_and_records(b: Browser) -> None:
 
     b.check("a search with no matches says so", nothing)
 
+    def option(name: str) -> int:
+        """Choose a filter; its label says how many answers it holds, and that many must appear."""
+        choice = page.locator("[data-testid=stRadio] label").filter(
+            has_text=re.compile(rf"^\s*{name} \(")
+        )
+        count = int(re.findall(r"\((\d+)\)", choice.first.inner_text())[0])
+        choice.first.click()
+        b.settle()
+        listed = page.locator("[data-testid=stExpander]").count()
+        if listed != count:
+            raise AssertionError(f"{name} says {count} and lists {listed}")
+        return count
+
     def recorded() -> None:
         b.go("Recorded AI answers")
         b.see("Nothing on this page is generated live")
-        page.locator("[data-testid=stRadio] label").filter(has_text="Incorrect").first.click()
+        seen = {name: option(name) for name in ("All", "Correct", "Not evaluated", "Incorrect")}
+        if seen != {"All": 49, "Correct": 26, "Not evaluated": 15, "Incorrect": 8}:
+            raise AssertionError(str(seen))
         b.see("Incorrect: ")
 
     b.check("recorded answers are labelled", recorded, "10_recorded")
+
+    def failures() -> None:
+        if option("Model failures") != 2:
+            raise AssertionError("there should be two recorded model failures")
+        page.get_by_text("Not evaluated, model failure").first.click()
+        b.see("Recorded model failure.")
+        b.see('"name":"search_filings"')  # what the model really printed
+
+    b.check("a recorded model failure is not shown as an app error", failures, "10_model_failure")
+    b.check("answers with unsupported claims can be listed",
+            lambda: option("Unsupported"), "10_unsupported")  # fmt: skip
     b.check("the evaluation page opens",
             lambda: (b.go("Evaluation and methodology"), b.see("What 0.567 means")), "11_evaluation")  # fmt: skip
 
 
-def narrow_screen(b: Browser, url: str) -> None:
+def narrow_screen(b: Browser, url: str, data: Published) -> None:
     """Every page at phone width: by its address, then through the folded menu as a visitor would."""
     page = b.page
     links = page.locator("[data-testid=stSidebarNavLink]")
@@ -260,7 +527,7 @@ def narrow_screen(b: Browser, url: str) -> None:
     page.set_viewport_size({"width": 390, "height": 844})
     for i, address in enumerate(addresses, start=1):
         target = urljoin(url.rstrip("/") + "/", address)
-        name = target.rstrip("/").rsplit("/", 1)[-1] if address.strip("/") else "home"
+        name = urlsplit(target).path.strip("/") or "home"
 
         def by_address(target: str = target) -> None:
             page.goto(target)
@@ -277,38 +544,61 @@ def narrow_screen(b: Browser, url: str) -> None:
 
     page.goto(url)
     b.settle()
+
+    def chart_on_phone(title: str) -> None:
+        by_menu(title)
+        if title == "Company overview":
+            overview(b, data, "AAPL", "FY2025")
+        else:
+            comparison(b, data, THREE, "Revenue", "FY2025")
+        page.locator("[data-testid=stPlotlyChart]").first.scroll_into_view_if_needed()
+
+    charted = {
+        "Company overview": "phone_chart_overview",
+        "Company comparison": "phone_chart_compare",
+    }
     for title in [*list(PAGES)[1:], next(iter(PAGES))]:  # the first page is open already
-        b.check(f"phone, from the menu: {title}", lambda t=title: by_menu(t))  # type: ignore[misc]
+        run = chart_on_phone if title in charted else by_menu
+        b.check(f"phone, from the menu: {title}", lambda t=title, r=run: r(t), charted.get(title))  # type: ignore[misc]
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url")
     parser.add_argument("--out", type=Path, default=Path("demo_check/screens"))
+    parser.add_argument("--data", type=Path, default=Path("demo_data/facts.duckdb"))
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    noise: list[str] = []
+    data = Published(args.data)
     with sync_playwright() as p:
         try:
             chrome = p.chromium.launch(channel="chrome")
         except Error:
             chrome = p.chromium.launch()
         page = chrome.new_page(viewport={"width": 1280, "height": 1700})
-        page.on("console", lambda m: noise.append(m.text[:300]) if m.type == "error" else None)
-        page.on("pageerror", lambda e: noise.append(str(e)[:300]))
+        network = Network(page)
         b = Browser(page, args.out)
         use_the_assistant(b, args.url)
         if b.results[0]["ok"]:
             awkward_questions(b)
-            use_the_charts(b)
+            use_the_charts(b, data)
             search_and_records(b)
-            narrow_screen(b, args.url)
+            narrow_screen(b, args.url, data)
         else:
             print("The app did not open, so the other pages were not tried. See its own log.")
+        requests, unexplained = network.report()
+
+        def quiet() -> None:
+            if unexplained:
+                raise AssertionError("; ".join(unexplained))
+
+        b.check("every failed request and browser error is explained", quiet)
+        version = chrome.version
         chrome.close()
     failed = [r["check"] for r in b.results if not r["ok"]]
-    report = {"passed": len(b.results) - len(failed), "failed": failed, "checks": b.results,
-              "browser_console_errors": sorted(set(noise))}  # fmt: skip
+    report = {"chrome": version, "passed": len(b.results) - len(failed), "failed": failed,
+              "checks": b.results, "failed_requests": requests,
+              "console_messages": network.messages, "unexplained": unexplained}  # fmt: skip
     (args.out.parent / "browser.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8"
     )

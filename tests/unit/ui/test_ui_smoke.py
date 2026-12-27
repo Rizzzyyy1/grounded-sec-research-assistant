@@ -242,6 +242,9 @@ def test_overview_first_year_has_no_change_to_show() -> None:
 def test_compare_ranks_companies_and_needs_two() -> None:
     at = run("pages/3_Compare.py")
     assert not at.exception and list(at.dataframe[0].value["Rank"]) == [1, 2]
+    assert "Revenue, FY2024" in at.dataframe[0].value
+    at.selectbox[1].set_value(2023).run()
+    assert "Revenue, FY2023" in at.dataframe[0].value and "FY2023 is shaded" in shown(at)
     at.multiselect[0].set_value(["AAPL"]).run()
     assert not at.exception and "at least two companies" in shown(at)
 
@@ -251,6 +254,7 @@ def test_filing_search_lists_passages_and_handles_no_match() -> None:
     at.text_input[0].set_value("export controls")
     press(at, "Search")
     assert not at.exception and "AAPL Inc., 10-K FY2024, Item 1A" in at.expander[0].label
+    assert "Costs of \\$5" in at.expander[0].label  # tells results from the same section apart
     at.text_input[0].set_value("nothing here")
     press(at, "Search")
     assert "No passages contain those words" in shown(at)
@@ -302,7 +306,7 @@ def test_saved_answers_page_labels_them_and_shows_both_scores(
                    "not_evaluated": 1},
         "answers": [
             answer("right", "correct", True),
-            answer("wrong", "incorrect", True),
+            answer("wrong", "incorrect", True, warnings=["unverified figure: 1.0"]),
             answer("open", "not_evaluated", None, failed_response=True, text='{"name": "x"}'),
         ],
     }  # fmt: skip
@@ -315,6 +319,22 @@ def test_saved_answers_page_labels_them_and_shows_both_scores(
     assert "**1 of the 2 with a reference answer are correct.**" in text
     assert "looser rule counted 2" in text and "original, looser rule marked" in text
     assert [e.label for e in at.expander] == [
-        "Correct: right", "Incorrect: wrong", "Not evaluated: open"
+        "Correct: right", "Incorrect: wrong", "Not evaluated, model failure: open"
     ]  # fmt: skip
-    assert [c.value for c in at.code] == ['{"name": "x"}']
+    assert [c.value for c in at.code] == ['{"name": "x"}']  # what it printed is still there
+    # A failure during testing is a warning. An error would say that this page is broken.
+    assert not at.error and any("Recorded model failure" in w.value for w in at.warning)
+    options = at.radio[0].options
+    assert options[0] == "All (3)" and {"Unsupported (1)", "Model failures (1)"} <= set(options)
+    at.radio[0].set_value("Unsupported (1)").run()
+    assert [e.label for e in at.expander] == ["Incorrect: wrong"]
+    assert any("could not match this to a source" in i.value for i in at.info)
+
+
+def test_a_damaged_answers_file_is_still_an_application_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "demo_data").mkdir()
+    (tmp_path / "demo_data" / "saved_answers.json").write_text("{")
+    assert run("pages/5_Saved_AI_Answers.py").exception

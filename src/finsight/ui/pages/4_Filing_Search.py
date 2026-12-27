@@ -5,7 +5,7 @@ from __future__ import annotations
 import streamlit as st
 
 from finsight.ui.client import ApiClient, ApiError
-from finsight.ui.components.text import SEARCH, plain_dollars
+from finsight.ui.components.text import SEARCH, excerpt, plain_dollars, plain_words
 
 st.set_page_config(page_title="FinSight - SEC filing search", layout="wide")
 st.title("SEC filing search")
@@ -25,7 +25,7 @@ except ApiError as exc:
     st.caption(f"Details: {exc}")
     st.stop()
 st.caption(
-    f"**{SEARCH if embedding.startswith('none') else 'LIVE DOCUMENT SEARCH'}** in 60 annual reports (10-K)"
+    f"**{SEARCH if embedding.startswith('none') else 'LIVE DOCUMENT SEARCH'}** in 60 annual reports"
 )
 
 with st.form("search"):
@@ -58,6 +58,7 @@ st.caption(
 )
 for p in found:
     title = f"{companies.get(p['ticker'], p['ticker'])}, {p['form']} FY{p['fiscal_year']}, Item {p['item']}"
-    with st.expander(f"{title} - {p['item_title']}" if p["item_title"] else title):
+    title += f" - {p['item_title']}" if p["item_title"] else ""
+    with st.expander(plain_dollars(f"**{title}:** {plain_words(excerpt(p['text'], words))}")):
         st.markdown(plain_dollars(p["text"]))
         st.markdown(f"[Open the filing on sec.gov]({p['source_url']})")

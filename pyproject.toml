@@ -73,6 +73,7 @@ dev = [
     "respx>=0.21",
     "ruff==0.16.9",  # exact: formatting rules change between versions. Same in .pre-commit-config
     "mypy>=1.10",
+    "playwright>=1.45",  # scripts/browser_check.py
     "import-linter>=2.0",
     "types-PyYAML",
     "pre-commit>=3.7",

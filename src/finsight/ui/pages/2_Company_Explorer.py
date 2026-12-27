@@ -6,8 +6,8 @@ import pandas as pd
 import streamlit as st
 
 from finsight.ui.client import ApiClient, ApiError
-from finsight.ui.components.charts import lines, money_bars
-from finsight.ui.components.text import CALCULATION, FIGURES, display, plain_dollars
+from finsight.ui.components.charts import CONFIG, lines, money_bars
+from finsight.ui.components.text import CALCULATION, FIGURES, display, plain_dollars, why_missing
 
 st.set_page_config(page_title="FinSight - Company overview", layout="wide")
 st.title("Company overview")
@@ -50,7 +50,7 @@ for column, metric in zip(
     label, kind = FIGURES[metric]
     point = series[metric].get(year)
     if point is None:
-        column.metric(label, "Not reported")
+        column.metric(label, "N/A", help="This company does not report it for this year.")
         continue
     change = None
     if year - 1 in series[metric]:
@@ -62,7 +62,7 @@ for column, metric in zip(
     column.metric(
         label,
         display(point["value"], kind),
-        None if change is None else f"{change} vs FY{year - 1}",
+        f"{change.replace('percentage points', 'pts')} vs FY{year - 1}" if change else None,
     )
 
 left, right = st.columns(2)
@@ -73,9 +73,9 @@ rows = [
 ]
 with left:
     st.subheader("Revenue and net income")
-    st.caption("US dollars, billions")
+    st.caption(f"US dollars, billions. FY{year} is shaded.")
     if rows:
-        st.plotly_chart(money_bars(rows), key="money")
+        st.plotly_chart(money_bars(rows, chosen=year), key="money", config=CONFIG)
 rows = [
     {"year": y, "series": FIGURES[m][0], "value": p["value"]}
     for m in MARGINS
@@ -83,9 +83,9 @@ rows = [
 ]
 with right:
     st.subheader("Margins")
-    st.caption("Share of revenue")
+    st.caption(f"Share of revenue. FY{year} is shaded.")
     if rows:
-        st.plotly_chart(lines(rows, kind="ratio"), key="margins")
+        st.plotly_chart(lines(rows, kind="ratio", chosen=year), key="margins", config=CONFIG)
     else:
         st.info("Margins are not available for this company.")
 
@@ -100,8 +100,7 @@ table = {
 st.dataframe(pd.DataFrame(table).T)
 missing = [m for m in FIGURES if not series[m]]
 for m in missing:
-    reason = company["known_gaps"].get(m, "It does not apply to this company or is not disclosed.")
-    st.caption(f"{FIGURES[m][0]}: not reported. {reason}")
+    st.caption(f"{FIGURES[m][0]}: not reported. {why_missing(company['known_gaps'], m)}")
 
 with st.expander("Formulas and SEC sources"):
     for m in RATIOS:
