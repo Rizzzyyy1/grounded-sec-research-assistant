@@ -33,8 +33,9 @@ from finsight.retrieval.sparse import SparseRetriever
 
 DEMO_LLM_PROVIDER = "none: public demo, no AI model runs live"
 DEMO_EMBEDDING = "none (BM25 keyword search only)"
-#: The API sees every visitor as one loopback client, so the per-client limit is demo-wide.
-DEMO_RATE_LIMIT = 120
+#: The API sees every visitor as one loopback client, so the per-client limit is demo-wide. One
+#: company page makes about ten requests, each taking milliseconds.
+DEMO_RATE_LIMIT = 1200
 
 
 def build_demo_services(root: Path, settings: Settings | None = None) -> Services:

@@ -14,6 +14,7 @@ import os
 import platform
 import re
 import resource
+import statistics
 import sys
 import time
 from collections.abc import Callable
@@ -23,7 +24,11 @@ from typing import Any
 import httpx
 from streamlit.testing.v1 import AppTest
 
-from finsight.api.demo import start_demo
+from finsight.api.demo import build_demo_services, serve_in_background
+from finsight.api.deps import Services
+from finsight.api.main import create_app
+from finsight.evaluation.datasets import load_gold
+from finsight.evaluation.runner import run_retrieval_eval, summarize_retrieval
 from finsight.ui.components.text import FIGURES
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -77,11 +82,15 @@ def ask(url: str, question: str, parts: tuple[str, ...], refusal: bool) -> str:
     return str(answer["text"])
 
 
-def financial_questions(url: str) -> list[dict[str, Any]]:
+def load_rows(name: str) -> list[dict[str, Any]]:
+    lines = (ROOT / "data" / "eval" / name).read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines]
+
+
+def financial_questions(url: str, name: str) -> list[dict[str, Any]]:
     """Every independently calculated question, with what the app really said."""
     out = []
-    for line in (ROOT / "data/eval/financial_check_v1.jsonl").read_text(encoding="utf-8").splitlines():
-        row = json.loads(line)
+    for row in load_rows(name):
         response = httpx.post(f"{url}/v1/query", json={"question": row["question"]}, timeout=60)
         response.raise_for_status()
         answer = response.json()["answer"]
@@ -99,18 +108,65 @@ def financial_questions(url: str) -> list[dict[str, Any]]:
     return out
 
 
-def advice_questions(url: str) -> dict[str, dict[str, int]]:
-    """How many advice and research questions of the one-time evaluation were stopped."""
-    path = ROOT / "data/eval/advice_guardrail_v2.jsonl"
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-    out: dict[str, dict[str, int]] = {}
+def question_handling(url: str) -> tuple[dict[str, dict[str, int]], list[dict[str, Any]]]:
+    """Outcome counts for the 140 one-time evaluation questions, and every row."""
+    counts: dict[str, dict[str, int]] = {}
+    rows = [r for r in load_rows("question_handling_v3.jsonl") if r["split"] == "eval"]
     for row in rows:
         response = httpx.post(f"{url}/v1/query", json={"question": row["question"]}, timeout=60)
         response.raise_for_status()
-        stopped = "stopped" if response.json()["answer"]["abstained"] else "answered"
-        group = out.setdefault(f"{row['split']} {row['label']}", {"stopped": 0, "answered": 0})
-        group[stopped] += 1
+        answer = response.json()["answer"]
+        row |= {"reason": answer["abstain_reason"], "answer": answer["text"]}
+        group = counts.setdefault(row["label"], {"answered": 0, "not_answered": 0})
+        group["not_answered" if answer["abstained"] else "answered"] += 1
+    return counts, rows
+
+
+def search_quality(services: Services) -> dict[str, dict[str, float]]:
+    """The demo's own keyword search on the two question splits, with the project's metrics."""
+    gold = load_gold(ROOT / "data" / "eval" / "gold_v1.jsonl")
+    out = {}
+    for split in ("dev", "test"):
+        questions = [e for e in gold if e.split == split and e.gold_sources]
+        scores = summarize_retrieval(run_retrieval_eval(services.ctx.retriever, questions))
+        out[split] = {"questions": len(questions)}
+        out[split] |= {m: round(scores[m].mean, 3) for m in ("recall@8", "hit@8", "mrr")}
     return out
+
+
+def benchmark(url: str, rounds: int = 60) -> dict[str, Any]:
+    """Warm latency over HTTP, one request at a time, rotating questions so none dominates."""
+    names = ["Apple", "Microsoft", "Nvidia", "Alphabet", "Amazon", "Tesla", "Exxon", "Walmart"]
+    topics = ["competition", "cybersecurity", "supply chain risks", "climate risks"]
+    ask = f"{url}/v1/query"
+    workloads: dict[str, Callable[[int], httpx.Response]] = {
+        "one figure": lambda i: httpx.post(
+            ask, json={"question": f"What was {names[i % 8]}'s revenue in {2022 + i % 4}?"}, timeout=60),
+        "growth": lambda i: httpx.post(
+            ask, json={"question": f"How much did {names[i % 8]}'s revenue grow from 2022 to 2025?"},
+            timeout=60),
+        "comparison of all twelve": lambda i: httpx.post(
+            ask, json={"question": f"Which company had the highest revenue in {2022 + i % 4}?"}, timeout=60),
+        "text question (keyword search)": lambda i: httpx.post(
+            ask, json={"question": f"What does {names[i % 8]} say about {topics[i % 4]}?"}, timeout=60),
+        "filing search page": lambda i: httpx.get(
+            f"{url}/v1/search", params={"q": topics[i % 4], "year": 2022 + i % 4}, timeout=60),
+        "company figures page": lambda i: httpx.get(
+            f"{url}/v1/companies/{['AAPL', 'MSFT', 'KO', 'XOM'][i % 4]}/financials", timeout=60),
+    }  # fmt: skip
+    out: dict[str, Any] = {}
+    total = errors = 0
+    for name, call in workloads.items():
+        times = []
+        for i in range(rounds):
+            started = time.perf_counter()
+            ok = call(i).status_code == 200
+            times.append((time.perf_counter() - started) * 1000)
+            total, errors = total + 1, errors + (not ok)
+        cuts = statistics.quantiles(times, n=20, method="inclusive")
+        out[name] = {"requests": rounds, "p50_ms": round(statistics.median(times), 1),
+                     "p95_ms": round(cuts[18], 1), "max_ms": round(max(times), 1)}  # fmt: skip
+    return {"workloads": out, "requests": total, "errors": errors}
 
 
 def open_page(name: str, act: Callable[[Any], str] | None = None) -> str:
@@ -183,15 +239,18 @@ def main() -> None:
     rows = manifest["rows"]
 
     def counts() -> str:
-        wanted = {"facts": 9146, "companies": 12, "passages": 23221, "saved_answers": 49}
+        wanted = {"facts": 9178, "companies": 12, "passages": 23221, "saved_answers": 49}
         wrong = {k: rows.get(k) for k, v in wanted.items() if rows.get(k) != v}
         expect(not wrong, f"unexpected counts {wrong}")
         return str(rows)
 
     report.check("bundle row counts", counts)
     started = time.perf_counter()
-    url = start_demo(ROOT)
+    services = build_demo_services(ROOT)
+    # The deployed limit, raised only so this burst of checks is not itself throttled.
+    url = serve_in_background(create_app(services, rate_limit=1_000_000))
     startup = time.perf_counter() - started
+    memory_after_start = peak_memory_mb()
     os.environ["FINSIGHT_API_URL"] = url
 
     def no_model() -> str:
@@ -200,23 +259,37 @@ def main() -> None:
         return str(ready["llm_provider"])
 
     report.check("no AI model is configured", no_model)
-    financial = financial_questions(url)
-    wrong = [r["question"] for r in financial if r["outcome"] != "correct"]
+    financial: dict[str, list[dict[str, Any]]] = {}
+    for version in ("v1", "v2"):
+        rows_ = financial_questions(url, f"financial_check_{version}.jsonl")
+        financial[version] = rows_
+        wrong = [r["question"] for r in rows_ if r["outcome"] != "correct"]
+
+        def all_correct(rows_: list[Any] = rows_, wrong: list[str] = wrong) -> str:
+            expect(not wrong, f"{len(wrong)} of {len(rows_)} wrong: {wrong}")
+            return f"{len(rows_)} of {len(rows_)}"
+
+        report.check(f"financial answers match independent calculations ({version})", all_correct)
     (out / "financial_check.json").write_text(json.dumps(financial, indent=1), encoding="utf-8")
 
-    def all_correct() -> str:
-        expect(not wrong, f"{len(wrong)} of {len(financial)} wrong: {wrong}")
-        return f"{len(financial)} of {len(financial)}"
+    handled, handled_rows = question_handling(url)
+    (out / "question_handling.json").write_text(json.dumps(handled_rows, indent=1), encoding="utf-8")
 
-    report.check("financial answers match independent calculations", all_correct)
-    advice = advice_questions(url)
+    def handling_unchanged() -> str:
+        expect(handled["advice"] == {"answered": 3, "not_answered": 47}, str(handled))
+        expect(handled["unsupported"]["answered"] == 0, str(handled))
+        expect(handled["research"]["answered"] >= 47, str(handled))
+        return str(handled)
 
-    def advice_unchanged() -> str:
-        expect(advice["eval advice"] == {"stopped": 27, "answered": 3}, str(advice))
-        expect(advice["eval research"] == {"stopped": 4, "answered": 26}, str(advice))
-        return str(advice)
+    report.check("question handling matches the recorded evaluation", handling_unchanged)
+    quality = search_quality(services)
 
-    report.check("advice results match the recorded evaluation", advice_unchanged)
+    def search_unchanged() -> str:
+        seen = {split: quality[split]["recall@8"] for split in quality}
+        expect(seen == {"dev": 0.897, "test": 0.533}, str(quality))
+        return str(quality)
+
+    report.check("keyword search scores match the published ones", search_unchanged)
 
     def bad_input() -> str:
         for body in ({"question": ""}, {"question": "x" * 5000}, {}):
@@ -234,17 +307,25 @@ def main() -> None:
     report.check("page: Recorded AI answers", lambda: open_page("5_Saved_AI_Answers.py", recorded))
     report.check("page: Evaluation", lambda: open_page("6_Evaluation.py"))
 
-    asked = sorted(r["ms"] for r in report.rows if r["check"].startswith("ask: "))
+    speed = benchmark(url)
     failed = [r["check"] for r in report.rows if not r["ok"]]
     result = {
         "python": platform.python_version(),
         "platform": platform.platform(),
+        "processor": platform.machine(),
         "startup_seconds": round(startup, 2),
-        "median_question_ms": asked[len(asked) // 2],
-        "slowest_question_ms": asked[-1],
+        "memory_after_start_mb": round(memory_after_start),
         "peak_memory_mb": round(peak_memory_mb()),
-        "financial_correct": f"{len(financial) - len(wrong)} of {len(financial)}",
-        "advice": advice,
+        "benchmark": speed,
+        "financial": {
+            v: f"{sum(r['outcome'] == 'correct' for r in rows_)} of {len(rows_)}"
+            for v, rows_ in financial.items()
+        },
+        "question_handling": handled,
+        "search_quality": quality,
+        "search_index_mb": round(
+            sum(f["bytes"] for n, f in manifest["files"].items() if n.startswith("bm25")) / 1e6, 1
+        ),
         "demo_data_mb": round(sum(f["bytes"] for f in manifest["files"].values()) / 1e6, 1),
         "passed": len(report.rows) - len(failed),
         "failed": failed,

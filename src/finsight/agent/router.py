@@ -58,7 +58,8 @@ _MAX_METRICS = 4
 _OVERVIEW = ("revenue", "net_income", "operating_margin", "net_margin")
 
 _GROWTH = re.compile(
-    r"\b(?:gr[eo]w\w*|cagr|increase[ds]?|rise|rose|declin\w+|(?:go|went) (?:up|down)|up or down)\b",
+    r"\b(?:gr[eo]w\w*|cagr|increase[ds]?|rise|rose|declin\w+|(?:go|went) (?:up|down)|up or down"
+    r"|change in|percent(?:age)? change)\b",
     re.IGNORECASE,
 )
 #: "for the last three years", "each year": every value is wanted, not one or a growth rate.

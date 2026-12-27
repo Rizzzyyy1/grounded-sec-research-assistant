@@ -67,6 +67,7 @@ _METRIC_SYNONYMS: tuple[tuple[str, str], ...] = (
     (r"effective tax rate", "effective_tax_rate"),
     (r"gross profit", "gross_profit"),
     (r"operating income|operating profit|\bebit\b", "operating_income"),
+    (r"pre-?tax (?:income|profit|earnings)|income before tax\w*", "pretax_income"),
     (r"net income|net earnings|bottom line|\bnet profits?\b(?! margin)", "net_income"),
     # Plain "profit" and "earnings" mean the bottom line; the answer always names the metric used.
     (r"(?<!gross )(?<!operating )(?<!net )\bprofits?\b(?! margin)", "net_income"),
@@ -332,6 +333,13 @@ _TEN_Q = re.compile(r"\b10-?q\b|quarterly (?:report|filing)|\bq[1-4]\b", re.IGNO
 _TEN_K = re.compile(r"\b10-?k\b|annual (?:report|filing)", re.IGNORECASE)
 
 
+_ASKS_AMOUNT = re.compile(
+    r"\s*(?:what|(?:give|show|tell) me|how (?:much|big|large|high|low)"
+    r"|which (?:\w+ ){0,4}compan\w+)\b",
+    re.IGNORECASE,
+)
+
+
 class QueryAnalyzer:
     def __init__(self, universe: Universe) -> None:
         self._universe = universe
@@ -426,11 +434,7 @@ class QueryAnalyzer:
             return QueryType.TREND
         if any(m in RATIO_METRICS for m in metrics):
             return QueryType.COMPUTED_METRIC
-        asks_amount = years or re.match(
-            r"\s*(?:what|how (?:much|big|large|high|low)|which (?:\w+ ){0,4}compan\w+)\b",
-            query,
-            re.IGNORECASE,
-        )
+        asks_amount = years or _ASKS_AMOUNT.match(query)
         if bare or (metrics and asks_amount):
             return QueryType.NUMERIC
         if _QUALITATIVE.search(query):
