@@ -122,14 +122,27 @@ comparable. The recorded agent test run goes from 29 to 26 of 34
 correct* (a comparison that names the right company with a wrong figure), *unverified* (the reference
 could not be recomputed) and *not evaluated* (no reference exists).
 
-### 2.1b `advice_guardrail_v1`: 96 questions about giving advice
+### 2.1b Investment-advice questions
 
-48 requests for advice and 48 research questions in four batches, drafted by an AI model. Batches 2 to
-4 were each written before the rules had seen them. First-try recognition was 5, 1 and 1 of 12, with no
-research question refused. The rules were then adjusted to batches 2 and 3, so only batch 4 still
-shows how the wording rules do on new phrasing, and that is poorly. The router therefore also refuses
-questions that name no annual-report topic; with that, 47 of 48 advice questions get no answer. All
-of these questions are now in-sample.
+`advice_guardrail_v1` (96 questions) was written while the rules were being changed. First-try
+recognition on its last three batches was 5, 1 and 1 of 12. The cause was structural: the rules listed
+ways of asking for advice, and that list never ends. Research questions are the narrower group: about
+companies, in the third person, about the past or a filing. `asks_for_advice` now sets politeness and
+company actions ("what did Apple buy back") aside and declines whatever still involves the asker, the
+assistant's view, a trade, a valuation or the future.
+
+`advice_guardrail_v2` has 60 `dev` questions used to build that and 60 `eval` questions written after
+the rules were committed (`aad51ee`) and run once: 27 of 30 advice questions declined, 26 of 30 research
+questions answered. Two existing unit tests later showed over-refusals; the fix changed no `eval`
+outcome. Misses are listed in `tests/unit/evaluation/test_advice_guardrail.py` and were not tuned away.
+The `eval` split has now been seen and is no longer fresh. All questions are AI-written and unreviewed.
+
+### 2.1c `financial_check_v1`: independent calculation
+
+48 questions across all twelve companies: lookups, growth, annual growth rates, margins, comparisons,
+missing years, unsupported figures and invalid years. `scripts/make_financial_check.py` computes the
+expected answers with the standard library from raw SEC JSON, with its own choice of XBRL tags. First run:
+46 of 48. See [every question](../reports/financial_check.md).
 
 ### 2.2 `gold_v2_draft`: a natural-phrasing probe (not a gold set)
 

@@ -94,6 +94,10 @@ These are the details that separate a demo from a system a financial analyst wou
     identity reconciles (Tesla's 2019-2021 balance sheets need all three).
 13. **The latest restated value wins.** FY2024 revenue in `facts` comes from the FY2025 10-K when
     it was re-reported there; the as-originally-reported value is in `fact_versions`.
+14. **A year-long period is not always a fiscal year.** Amazon's 10-Qs report trailing twelve months for
+    net income, cash flow, capex and depreciation. A year-long period counts as annual only if it ends
+    at the company's fiscal year end. Until 2026-12-27 these overwrote Amazon's fiscal 2025 figures and
+    created a false fiscal 2026. Run `finsight ingest` again if your database is older.
 
 ## 5. Coverage report (Phase 1 deliverable)
 

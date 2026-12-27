@@ -39,8 +39,10 @@ def check(bundle: Path, rebuilt: Path | None) -> tuple[dict[str, Any], list[str]
     def one(sql: str) -> int:
         return int(rows(sql)[0][0])
 
-    key = "ticker, metric, unit, fiscal_year, fiscal_period"
-    duplicates = one(f"SELECT count(*) FROM (SELECT 1 FROM facts GROUP BY {key} HAVING count(*) > 1)")
+    duplicates = one(
+        "SELECT count(*) FROM (SELECT 1 FROM facts "
+        "GROUP BY ticker, metric, unit, fiscal_year, fiscal_period HAVING count(*) > 1)"
+    )
     need(duplicates == 0, f"{duplicates} duplicate facts")
     nulls = one("SELECT count(*) FROM facts WHERE value IS NULL OR end_date IS NULL OR accession IS NULL")
     need(nulls == 0, f"{nulls} facts with missing values")

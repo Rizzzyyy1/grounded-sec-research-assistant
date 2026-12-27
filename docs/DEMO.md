@@ -17,8 +17,9 @@ companies, against 0.897 and 0.567 for hybrid search ([summary](../reports/evalu
 bash scripts/verify_demo_mac.sh
 ```
 
-It uses its own Python environment (`.venv-demo`), only reads your existing data, runs every check,
-opens the demo and writes logs to `demo_check/`.
+It only reads your existing data. It runs the checks GitHub runs, builds `demo_data/` twice to confirm the
+result is the same, then clones the project afresh, installs `requirements.txt` alone and uses the app in
+Chrome. Logs and screenshots go to `demo_check/`. The finished data is committed locally, not pushed.
 
 ## Build and run by hand
 
@@ -28,12 +29,12 @@ pip install -r requirements.txt
 streamlit run streamlit_app.py
 ```
 
-`demo_data/` holds public SEC data only. The builder rebuilds the fact database without the local file
-paths recorded during ingestion, writes `manifest.json` with row counts and checksums, and stops if a
-local path, personal email address or key is left in any file.
+`demo_data/` holds public SEC data only. The builder recalculates the fact database from the reported
+values, leaves out local file paths, writes `manifest.json` with row counts and checksums, and stops if a
+local path, personal email address or key is left in any file. `scripts/check_demo_data.py` checks the result.
 
 ## Deploy
 
 On <https://share.streamlit.io>, create an app from this repository with main file `streamlit_app.py`
-and Python 3.12. No secrets are needed, and none should be added. To take it down, delete the app
+and Python 3.13. No secrets are needed, and none should be added. To take it down, delete the app
 there. To undo a release, revert the merge commit; the app redeploys from the branch.

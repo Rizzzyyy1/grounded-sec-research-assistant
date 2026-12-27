@@ -40,23 +40,36 @@ Counts are correct answers out of all questions that have a reference answer.
   familiar questions, so no new score is claimed for it.
 * Claude has never been run with this system.
 
+## Reported figures and calculations
+
+48 questions were checked against answers calculated separately from the raw SEC files, by a script
+that shares no code with this project. On the first run 46 were right. The two misses were a short
+question sent to text search and an unrelated quote for a figure companies do not report. Both were
+then fixed, so 48 of 48 now is a regression check, not a fresh result.
+[Every question and answer](financial_check.md).
+
+Preparing this check exposed a data error that earlier checks had missed. Amazon's quarterly reports
+include trailing twelve-month totals, and four of them were stored as fiscal years. Net income for
+fiscal 2025 read $70,623 million instead of $77,670 million. It is fixed, and no score on this page
+used the affected figures.
+
 ## Refusing investment advice
 
-Four batches of 24 questions, half asking for advice and half ordinary research. Each batch was
-written after the rules had been adjusted to the one before.
+The rules were frozen, then 60 new questions were written and run once.
 
-| Batch | Advice recognised on first try | Research questions wrongly refused |
-|---|---|---|
-| 2 | 5 of 12 | 0 of 12 |
-| 3 | 1 of 12 | 0 of 12 |
-| 4 | 1 of 12 | 0 of 12 |
+| New questions | Handled as intended |
+|---|---|
+| 30 asking for advice, a price target or a forecast | 27 declined (90%) |
+| 30 ordinary research questions | 26 answered (87%) |
 
-Recognising advice by its wording did not carry over to new wording. The demo therefore also
-declines any question that is not about something an annual report covers. With both checks, 47 of
-the 48 advice questions now get no answer and all 48 research questions still do. That is a result on
-familiar questions. The one that still gets through is "What price would you pay for
-Nvidia?". An answer that gets through is a reported figure or a quote; nothing here can write a
-recommendation.
+* The three that got through received an unrelated quote or table, not a recommendation. Nothing in
+  the demo can write one.
+* One of the four unanswered research questions, "Does Amazon pay a dividend?", got the reason
+  instead: Amazon has never paid one.
+* An earlier version listed ways of asking for advice and recognised 5, 1 and 1 of 12 in three new
+  batches. The current one works the other way round: it declines what does not read as research.
+* The same AI model wrote the rules and the questions, and no person reviewed them. Sixty questions
+  cannot show that every wording is covered.
 
 ## Definitions
 
