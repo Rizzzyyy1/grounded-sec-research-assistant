@@ -94,35 +94,45 @@ git -C "$SOURCE" status --porcelain > "$RUN/source_before.txt" 2>&1
   stop "the environment could not be created"
 PLAIN_PATH="$PATH"
 export PATH="$TOOLS:$PLAIN_PATH"
-already_installed() { # everything this project asks for is here, at versions that fit together
-  python - <<'EOF' && python -m pip check
+# The versions the published app will run on are used here too, so what is built can be read there.
+grep '==' requirements.txt > "$RUN/pins.txt"
+right_versions() { # read from the files, because an installed copy can describe an older checkout
+  python - "$RUN/pins.txt" <<'EOF' && python -m pip check
 import importlib.metadata as m
 import pathlib
 import sys
+import tomllib
 
 import finsight
-import packaging.requirements as r
+from packaging.requirements import Requirement
 
-for tool in ("playwright", "ruff", "mypy", "pytest", "import-linter"):
-    m.version(tool)
-for text in m.requires("finsight") or []:
-    need = r.Requirement(text)
-    extras = ("dev", "data", "ml", "llm", "api", "ui")
-    if need.marker and not any(need.marker.evaluate({"extra": e}) for e in extras):
-        continue
-    if not need.specifier.contains(m.version(need.name), prereleases=True):
-        sys.exit(f"{need} is not satisfied")
+project = tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]
+wanted = [*project["dependencies"], "playwright"]
+for extra in ("dev", "data", "ml", "llm", "api", "ui"):
+    wanted += project["optional-dependencies"][extra]
+wanted += pathlib.Path(sys.argv[1]).read_text().split()
+wrong = []
+for need in map(Requirement, wanted):
+    try:
+        have = m.version(need.name)
+    except m.PackageNotFoundError:
+        have = None
+    if have is None or not need.specifier.contains(have, prereleases=True):
+        wrong.append(f"{need}: {have or 'missing'}")
+print("\n".join(wrong) or "All packages are at the wanted versions.")
 here = pathlib.Path("src/finsight").resolve()
-sys.exit(pathlib.Path(finsight.__file__).resolve().parent != here)
+sys.exit(bool(wrong) or pathlib.Path(finsight.__file__).resolve().parent != here)
 EOF
 }
-if already_installed > "$RUN/02_installed.log" 2>&1; then
-  record PASS "Packages from the earlier run are complete and were reused"
+if right_versions > "$RUN/02_versions.log" 2>&1; then
+  record PASS "Packages from the earlier run are at the wanted versions and were reused"
 else
-  step 02_install "Install packages (a few minutes the first time)" \
+  step 02_install "Install packages at the versions the release uses" \
     python -m pip install --require-virtualenv --disable-pip-version-check \
-    -e ".[dev,data,ml,llm,api,ui]" playwright ||
+    -c "$RUN/pins.txt" -e ".[dev,data,ml,llm,api,ui]" playwright ||
     stop "packages could not be installed. Check the internet connection, then run this again"
+  step 02b_versions "Development and release use the same versions" right_versions ||
+    stop "the installed versions still differ from the release"
 fi
 python -m pip freeze > "$RUN/packages.txt" 2> /dev/null
 
@@ -167,7 +177,7 @@ if [ ! -d demo_data ]; then
 elif ! python scripts/check_demo_data.py --rebuilt "$RUN/build_1" > "$RUN/10b_existing.log" 2>&1; then
   mv demo_data "$RUN/previous_demo_data"
   cp -R "$RUN/build_1" demo_data
-  record REVIEW "demo_data was out of date and has been replaced; the old copy is in previous_demo_data"
+  record NOTE "demo_data from an earlier run was replaced; the old copy is in previous_demo_data"
 fi
 if [ "$SOURCE" != "$REPO" ]; then
   cp demo_data/facts.duckdb data/processed/facts.duckdb # this copy only: the corrected figures
@@ -204,6 +214,9 @@ export PATH="$REPO/.venv-deploy/bin:$PLAIN_PATH"
 step 14_deploy "Clean copy: install from requirements.txt only" \
   python -m pip install --require-virtualenv --disable-pip-version-check -r requirements.txt ||
   stop "the demo cannot be installed from requirements.txt"
+step 14b_database "Clean copy: its own DuckDB can open the published database" \
+  python scripts/check_database.py demo_data/facts.duckdb --requirements requirements.txt ||
+  stop "the published database does not open in the released app"
 step 15_demo "Clean copy: 109 financial questions, 140 others, every page, benchmark" \
   env -u FINSIGHT_SOURCE python scripts/verify_demo.py --out "$RUN"
 

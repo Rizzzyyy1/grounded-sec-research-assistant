@@ -20,6 +20,12 @@ import duckdb
 import pyarrow.parquet as pq
 
 
+def storage_format(path: Path) -> int:
+    """The format number in a DuckDB file's header. 64 is the one every DuckDB from 1.0 can read."""
+    with path.open("rb") as f:
+        return int.from_bytes(f.read(20)[12:20], "little")
+
+
 def check_filings(one: Callable[[str], int], need: Callable[[bool, str], None]) -> dict[str, int]:
     """Every recent figure must link to a listed SEC filing that agrees with it."""
     unlinked = one(
@@ -60,6 +66,8 @@ def check(bundle: Path, rebuilt: Path | None) -> tuple[dict[str, Any], list[str]
         digest = hashlib.sha256((bundle / name).read_bytes()).hexdigest()
         need(digest == meta["sha256"], f"{name} does not match its checksum")
 
+    written = storage_format(bundle / "facts.duckdb")
+    need(written == 64, f"facts.duckdb uses storage format {written}, which older versions refuse")
     con = duckdb.connect(str(bundle / "facts.duckdb"), read_only=True)
 
     def rows(sql: str) -> list[Any]:

@@ -9,11 +9,13 @@ Every page is checked for Python errors, missing content, sideways scrolling and
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
+from urllib.parse import urljoin
 
 from playwright.sync_api import Error, Page, sync_playwright
 
@@ -41,6 +43,13 @@ class Browser:
         running = "[data-testid=stStatusWidget], [data-testid=stSpinner]"
         self.page.wait_for_function(f"() => !document.querySelector('{running}')", timeout=WAIT)
         self.page.wait_for_timeout(500)
+
+    def menu(self) -> int:
+        """How many pages the menu links to. The links exist even while the menu is folded away."""
+        links = self.page.locator("[data-testid=stSidebarNavLink]")
+        with contextlib.suppress(Error):  # the count below says how many there are
+            links.nth(len(PAGES) - 1).wait_for(state="attached", timeout=WAIT)
+        return links.count()
 
     def healthy(self) -> None:
         self.settle()
@@ -81,13 +90,6 @@ class Browser:
         self.page.get_by_role("button", name="Ask", exact=True).click()
 
 
-def use_the_app(b: Browser, url: str) -> None:
-    use_the_assistant(b, url)
-    awkward_questions(b)
-    use_the_charts(b)
-    search_and_records(b)
-
-
 def use_the_assistant(b: Browser, url: str) -> None:
     page = b.page
 
@@ -100,10 +102,12 @@ def use_the_assistant(b: Browser, url: str) -> None:
             "RECORDED AI RESPONSES",
         ):
             b.see(text)
-        if page.locator("[data-testid=stSidebarNavLink]").count() != len(PAGES):
-            raise AssertionError("this is not the FinSight demo, or its menu is incomplete")
+        if b.menu() != len(PAGES):
+            raise AssertionError(f"{b.menu()} of {len(PAGES)} pages are in the menu")
 
     b.check("the app opens and is FinSight", right_app, "01_home")
+    if not b.results[0]["ok"]:
+        return
     example = "How much did Microsoft's revenue grow from 2023 to 2025?"
 
     def click_example() -> None:
@@ -249,18 +253,32 @@ def search_and_records(b: Browser) -> None:
 
 
 def narrow_screen(b: Browser, url: str) -> None:
-    """Every page at phone width, by address because the menu is folded away."""
-    links = b.page.locator("[data-testid=stSidebarNavLink]")
+    """Every page at phone width: by its address, then through the folded menu as a visitor would."""
+    page = b.page
+    links = page.locator("[data-testid=stSidebarNavLink]")
     addresses = [str(a.get_attribute("href")) for a in links.all()]
-    if len(addresses) != len(PAGES):
-        raise AssertionError(f"{len(addresses)} pages in the menu")
-    b.page.set_viewport_size({"width": 390, "height": 844})
+    page.set_viewport_size({"width": 390, "height": 844})
     for i, address in enumerate(addresses, start=1):
-        target = (
-            address if address.startswith("http") else url.rstrip("/") + "/" + address.lstrip("/")
-        )
-        name = target.rstrip("/").rsplit("/", 1)[-1] or "home"
-        b.check(f"phone width: {name}", lambda t=target: b.page.goto(t), f"phone_{i}")  # type: ignore[misc]
+        target = urljoin(url.rstrip("/") + "/", address)
+        name = target.rstrip("/").rsplit("/", 1)[-1] if address.strip("/") else "home"
+
+        def by_address(target: str = target) -> None:
+            page.goto(target)
+            page.get_by_role("heading").first.wait_for(state="visible", timeout=WAIT)
+
+        b.check(f"phone, by address: {name}", by_address, f"phone_{i}")
+
+    def by_menu(title: str) -> None:
+        side = page.locator("[data-testid=stSidebar]")
+        if side.get_attribute("aria-expanded") != "true":
+            page.locator("[data-testid=stExpandSidebarButton]").click()
+        page.locator("[data-testid=stSidebar][aria-expanded=true]").wait_for(timeout=WAIT)
+        b.go(title)
+
+    page.goto(url)
+    b.settle()
+    for title in [*list(PAGES)[1:], next(iter(PAGES))]:  # the first page is open already
+        b.check(f"phone, from the menu: {title}", lambda t=title: by_menu(t))  # type: ignore[misc]
 
 
 def main() -> None:
@@ -279,8 +297,14 @@ def main() -> None:
         page.on("console", lambda m: noise.append(m.text[:300]) if m.type == "error" else None)
         page.on("pageerror", lambda e: noise.append(str(e)[:300]))
         b = Browser(page, args.out)
-        use_the_app(b, args.url)
-        narrow_screen(b, args.url)
+        use_the_assistant(b, args.url)
+        if b.results[0]["ok"]:
+            awkward_questions(b)
+            use_the_charts(b)
+            search_and_records(b)
+            narrow_screen(b, args.url)
+        else:
+            print("The app did not open, so the other pages were not tried. See its own log.")
         chrome.close()
     failed = [r["check"] for r in b.results if not r["ok"]]
     report = {"passed": len(b.results) - len(failed), "failed": failed, "checks": b.results,

@@ -106,6 +106,11 @@ These are the details that separate a demo from a system a financial analyst wou
 17. **The newest value of a year-end balance is often in a 10-Q.** Each quarterly report repeats the last
     year-end balance sheet, so an annual figure can cite a filing outside any list of 10-Ks. The demo
     builder looks up every filing the figures cite in the SEC's filing index.
+18. **A row in `filings` is not always a report you can search.** Rows without `sha256` are listed only so a
+    figure can link to its source. Count reports with `WHERE sha256 IS NOT NULL`.
+19. **A DuckDB 2 file does not open in DuckDB 1.** Its default file format is newer. `FactStore` asks for the
+    `v1.0.0` format by name, the project requires `duckdb<2`, and `scripts/check_database.py` opens the
+    published file with the DuckDB of the clean installation.
 
 ## 5. Coverage report (Phase 1 deliverable)
 

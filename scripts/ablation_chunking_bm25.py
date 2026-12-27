@@ -42,7 +42,8 @@ def main() -> None:
     settings = get_settings()
     started = time.time()
     with FactStore(settings.fact_db_path) as store:
-        catalogue_rows = store.filings()
+        listed = store.filings()
+    catalogue_rows = listed[listed["local_path"].notna()]  # the rest are listed for citation only
     parsed = []  # (FilingRef, sections) - parse once, chunk many times
     for row in catalogue_rows.itertuples():
         ref = ref_from_row(row)

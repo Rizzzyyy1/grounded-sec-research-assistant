@@ -146,9 +146,8 @@ def test_numeric_expectations_equal_the_stored_facts(gold: list[GoldExample]) ->
 
 def test_ratio_and_trend_expectations_are_computed_correctly(gold: list[GoldExample]) -> None:
     ratio = next(e for e in gold if e.id.startswith("ratio-") and "gross margin" in e.question)
-    assert ratio.expected.numeric.value == pytest.approx(
-        0.5
-    )  # 500 / 1000, scale-invariant  # type: ignore[union-attr]
+    # 500 / 1000: a ratio does not depend on the scale of the figures
+    assert ratio.expected.numeric.value == pytest.approx(0.5)  # type: ignore[union-attr]
     trend = next(e for e in gold if e.id.startswith("trend-") and "revenue" in e.question)
     assert trend.expected.numeric.value == pytest.approx(
         0.2 / 1.1 + 0.2 / 1.1 * 0 + (1.3 / 1.1 - 1) - 0.2 / 1.1 + 0.2 / 1.1 * 0, rel=0.5
