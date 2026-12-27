@@ -53,8 +53,10 @@ investment advice**. The author is not a registered investment adviser.
   test companies, n=15, CI [0.33, 0.80])**. All misses are right-filing / wrong-Item.
 * **The public demo searches by keyword only:** recall@8 0.90 on dev but **0.53 (8 of 15) on the test
   companies**. It quotes passages that share words with the question and cannot tell whether they answer it.
-* **Advice detection is not complete:** on 60 new questions it declined 27 of 30 advice requests and
-  wrongly held back 3 of 30 research questions. It errs towards declining.
+* **Advice detection is not complete:** on 140 new questions it stopped 47 of 50 advice requests and left 3 of
+  50 research questions unanswered. It errs towards declining.
+* **Earnings per share are as filed,** not adjusted for later stock splits. Growth across a split is refused
+  and older values carry a caution.
 * **J&J, fiscal 2021 to 2023:** revenue excludes the business separated in 2023 but net income includes it
   and the one-off gain. Answers carry a caution; the figures themselves are as reported.
 * **Restatements:** a figure is the latest one filed, which can differ from the original annual report.

@@ -17,20 +17,21 @@ companies, against 0.897 and 0.567 for hybrid search ([summary](../reports/evalu
 bash scripts/verify_demo_mac.sh
 ```
 
-It only reads your existing data. It runs the checks GitHub runs, builds `demo_data/` twice to confirm the
-result is the same, then clones the project afresh, installs `requirements.txt` alone and uses the app in
-Chrome. Logs and screenshots go to `demo_check/`. The finished data is committed locally, not pushed.
+It only reads your existing project, and it commits, merges and pushes nothing. Each run has its own folder
+under `demo_check/runs/` with logs, screenshots, `SUMMARY.md` and a zip without personal paths. It runs the
+checks GitHub runs, builds the data twice, exports exactly the files that would be published, installs that
+copy from `requirements.txt` alone, and uses it in Chrome.
 
 ## Build and run by hand
 
 ```bash
-python scripts/build_demo_bundle.py     # writes demo_data/ (needs the ingested data, indexes and run)
+python scripts/build_demo_bundle.py     # writes demo_data/ (needs the saved SEC files, indexes and run)
 pip install -r requirements.txt
 streamlit run streamlit_app.py
 ```
 
-`demo_data/` holds public SEC data only. The builder recalculates the fact database from the reported
-values, leaves out local file paths, writes `manifest.json` with row counts and checksums, and stops if a
+`demo_data/` holds public SEC data only. The builder parses the facts again from the saved SEC
+responses, leaves out local file paths, writes `manifest.json` with row counts and checksums, and stops if a
 local path, personal email address or key is left in any file. `scripts/check_demo_data.py` checks the result.
 
 ## Deploy

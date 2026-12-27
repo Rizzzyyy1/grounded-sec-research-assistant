@@ -11,7 +11,7 @@ system is weak.
 ![lint](https://img.shields.io/badge/ruff-clean-success)
 
 > **Status:** all eight phases are built and tested against real SEC data (12 companies,
-> 60 10-Ks, 23,221 chunks, 9,146 XBRL facts). The same `ResearchAgent` tool loop that would run
+> 60 10-Ks, 23,221 chunks, 9,178 XBRL facts). The same `ResearchAgent` tool loop that would run
 > Claude has been **run live for the first time against a free, local model** (`--llm ollama`,
 > `llama3.2:3b`, ADR-0011) — no API key needed, `finsight doctor` checks it. **`--llm claude`
 > itself remains unrun** (no API key available); the two must not be conflated — see
@@ -49,6 +49,10 @@ come from the same XBRL store used by the tools; they are *not* independently hu
 > precision shown, the local agent's test run is **26 of 34 (0.765)**, not 29 of 34 (0.853); the
 > router's 32 of 34 is unchanged. [Every changed grade](reports/grading_comparison.md) ·
 > [plain-language summary with definitions](reports/evaluation_summary.md).
+>
+> **Repeated use:** the local agent first scored 25 of 34 on this test set and reached 29 after fixes made
+> across nine runs on the same questions. **Data fixes (2026-12-27):** Amazon's fiscal 2025 net income and
+> cash-flow figures and J&J's research spending were wrong and are corrected; no table below used them.
 >
 > **"Held-out" below** means companies not used for tuning. Failures on them were later read and the
 > set was reused, so none of these scores is an independent test

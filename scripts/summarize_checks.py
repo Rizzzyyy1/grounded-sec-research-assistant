@@ -53,7 +53,11 @@ def render(run: Path) -> str:
     failed = [line for line in results.splitlines() if line.startswith(("FAIL", "STOPPED"))]
     missing = [line for line in results.splitlines() if line.startswith(("REVIEW", "NOT RUN"))]
     finished = "RUN COMPLETE" in results
-    if failed or not finished:
+    evidence = ("tests.xml", "data.json", "verification.json", "browser.json")
+    absent = [name for name in evidence if not (run / name).is_file()]
+    if finished and not failed and absent:
+        verdict = f"FAILED: no evidence was recorded in {', '.join(absent)}"
+    elif failed or not finished:
         verdict = f"FAILED: {len(failed)} check(s) failed" + ("" if finished else "; the run stopped early")
     elif missing:
         verdict = f"PASSED, with {len(missing)} item(s) to look at"

@@ -98,6 +98,11 @@ These are the details that separate a demo from a system a financial analyst wou
     net income, cash flow, capex and depreciation. A year-long period counts as annual only if it ends
     at the company's fiscal year end. Until 2026-12-27 these overwrote Amazon's fiscal 2025 figures and
     created a false fiscal 2026. Run `finsight ingest` again if your database is older.
+15. **The obvious tag can be the wrong line.** J&J tags reported research spending as
+    `ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost`; its `ResearchAndDevelopmentExpense`
+    holds only acquired projects ($109M against $14,665M for 2025).
+16. **Per-share values change basis at a stock split.** A 10-K restates only three years, so older years keep
+    pre-split values. Split dates are in `configs/universe.yaml` and comparisons across one are refused.
 
 ## 5. Coverage report (Phase 1 deliverable)
 

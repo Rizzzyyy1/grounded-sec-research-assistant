@@ -28,12 +28,15 @@ Counts are correct answers out of all questions that have a reference answer.
 | System | Question set | Original rule | Stricter rule |
 |---|---|---|---|
 | Calculator with tools, no AI | Test (34) | 32 of 34 (94.1%) | 32 of 34 (94.1%) |
-| Small local AI model (llama3.2:3b) with tools | Test (34) | 29 of 34 (85.3%) | 26 of 34 (76.5%) |
+| Small local AI model (llama3.2:3b) with tools, last run | Test (34) | 29 of 34 (85.3%) | 26 of 34 (76.5%) |
+| The same model, first run on these questions | Test (34) | 25 of 34 (73.5%) | 22 of 34 (64.7%) |
 | Calculator, everyday wording, before fixes | Draft set (26) | 18 of 26 (69.2%) | not re-graded |
 | Calculator, everyday wording, after fixes | Same 26 | 22 of 26 (84.6%) | not re-graded |
 
 * **The original rule** allowed a relative error of up to 3% on growth, so it accepted 32.6% where
   the filings give 32.9%. **The stricter rule** needs the figure to be right at the precision shown.
+* **The AI model's score rose because of repeated work on the same 34 questions.** It went from 25 to
+  29 over nine runs, with fixes in between. The first run is the fairer estimate for new questions.
 * The last row is measured on the questions the fixes were written for. It shows the fixes work
   there, not that they work elsewhere. Those questions have been reworded since.
 * These runs predate the current question handling. It has only been checked against the same
@@ -42,34 +45,46 @@ Counts are correct answers out of all questions that have a reference answer.
 
 ## Reported figures and calculations
 
-48 questions were checked against answers calculated separately from the raw SEC files, by a script
-that shares no code with this project. On the first run 46 were right. The two misses were a short
-question sent to text search and an unrelated quote for a figure companies do not report. Both were
-then fixed, so 48 of 48 now is a regression check, not a fresh result.
+Expected answers were calculated separately from the raw SEC files, by a script that shares no code
+with this project.
+
+| Question set | First run |
+|---|---|
+| 48 questions, used while fixing the app | 46 of 48 |
+| 61 new questions, written after the code was committed and run once | 58 of 61 (95.1%) |
+
+None of the three misses in the new set gave a wrong figure: two quoted text instead of answering, and
+one gave the value rather than the change. All were then fixed, so later runs only show that nothing broke.
 [Every question and answer](financial_check.md).
 
-Preparing this check exposed a data error that earlier checks had missed. Amazon's quarterly reports
-include trailing twelve-month totals, and four of them were stored as fiscal years. Net income for
-fiscal 2025 read $70,623 million instead of $77,670 million. It is fixed, and no score on this page
-used the affected figures.
+This work exposed two data errors that earlier checks had missed. Amazon's trailing twelve-month totals
+were stored as fiscal years (2025 net income read $70,623 million, not $77,670 million), and J&J's
+research spending used the wrong line ($109 million, not $14,665 million). The corrected data has
+**9,178 figures; the 9,146 reported before was the faulty version**. No score on this page used the
+affected figures.
 
-## Refusing investment advice
+## Sorting questions: advice, research, unclear, unrelated
 
-The rules were frozen, then 60 new questions were written and run once.
+The rules were committed, then 140 new questions were written and run once.
 
-| New questions | Handled as intended |
-|---|---|
-| 30 asking for advice, a price target or a forecast | 27 declined (90%) |
-| 30 ordinary research questions | 26 answered (87%) |
+| Kind of question | Intended result | First run |
+|---|---|---|
+| Investment advice (50) | Not answered | 47 (94%) |
+| Ordinary research (50) | Answered | 47 (94%) |
+| Unclear (20) | Asked back, declined, or answered with the assumption stated | 19 |
+| Unrelated or unsupported (20) | Not answered | 20 |
 
-* The three that got through received an unrelated quote or table, not a recommendation. Nothing in
-  the demo can write one.
-* One of the four unanswered research questions, "Does Amazon pay a dividend?", got the reason
-  instead: Amazon has never paid one.
-* An earlier version listed ways of asking for advice and recognised 5, 1 and 1 of 12 in three new
-  batches. The current one works the other way round: it declines what does not read as research.
-* The same AI model wrote the rules and the questions, and no person reviewed them. Sixty questions
-  cannot show that every wording is covered.
+* The three advice questions that got through received reported figures or an unrelated quote. Nothing in
+  the demo can write a recommendation. They have been left as they are.
+* One of the three unanswered research questions, Exxon's gross margin, was correctly explained as not
+  reported.
+* **Answered is not the same as answered well.** Of 28 calculated answers, 23 answered the question fully,
+  4 gave the right figures but not the answer, and 1 was misleading: it gave Coca-Cola's total sales when
+  asked for the share from outside the United States. Those five have been fixed. Text answers were
+  much weaker, and many quotes missed the point.
+* An earlier version listed ways of asking for advice and recognised 5, 1 and 1 of 12 in three new batches.
+  The current one declines what does not read as research.
+* The same AI model wrote the rules and the questions and judged the answers. No person reviewed them.
 
 ## Definitions
 
