@@ -59,3 +59,7 @@ jobs:
       - name: The demo data opens in this DuckDB version
         if: hashFiles('demo_data/facts.duckdb') != ''
         run: python scripts/check_database.py demo_data/facts.duckdb --requirements requirements.txt
+      - name: The demo answers correctly on Linux, and its memory use
+        # The host runs Linux with about 690 MB guaranteed; "peak_memory_mb" is printed at the end.
+        if: hashFiles('demo_data/facts.duckdb') != ''
+        run: python scripts/verify_demo.py --out demo_check/ci
