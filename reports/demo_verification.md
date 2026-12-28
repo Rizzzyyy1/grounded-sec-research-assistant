@@ -2,7 +2,7 @@
 
 Run on 28 December 2026 at version `884bcc6` with `scripts/verify_demo_mac.sh`. Result: **passed**. It ran
 on Python 3.13.2, macOS 15.2 on Apple silicon, and Chrome 159. The app was a clean copy of the
-release, installed from `requirements.txt` alone. **It has not been run on Linux or on a public host yet.**
+release, installed from `requirements.txt` alone. Linux results are at the end.
 
 This page is copied from that run's recorded output. The run folder itself is not in the repository.
 
@@ -57,3 +57,12 @@ none of this measures AI response time.** 360 requests, 0 errors.
 | Memory after start | 483 MB |
 | Peak memory | 531 MB |
 | Demo data | 28.0 MB, of which search index 18.7 MB |
+
+## Linux
+
+GitHub ran the same demo check on the same day on Ubuntu with Python 3.13.18, before and after the merge
+(pull request 2 and `1fc5d4c`). Both runs passed 23 of 23 checks. Peak memory was 590 MB before the merge and
+585 MB after it. Median response times before the merge were 10 to 59 ms, by task.
+
+The test suite passed on Python 3.11, 3.12 and 3.13 with 999 tests each. Seventeen more need the full local
+database and were skipped there.

@@ -39,8 +39,8 @@ local path, personal email address or key is left in any file. `scripts/check_de
 
 ## Deploy
 
-Not deployed yet. The release check ran on a Mac only. On a pull request, GitHub installs the demo on Linux,
-runs `scripts/verify_demo.py` and prints its memory use. **Read that number before deploying.**
+Not deployed yet. On every pull request, GitHub installs the demo on Linux, runs `scripts/verify_demo.py` and
+prints its memory use. **Read that number before deploying.**
 
 | Setting on <https://share.streamlit.io> | Value |
 |---|---|
@@ -52,14 +52,22 @@ runs `scripts/verify_demo.py` and prints its memory use. **Read that number befo
 | Data | `demo_data/` in the repository, 28 MB; nothing is downloaded |
 | Secrets and environment variables | none; do not add any |
 
-**Memory is the main risk.** The demo peaked at 531 MB on a Mac. Streamlit's
+**Memory is the main risk.** The demo peaked at 585 to 590 MB on GitHub's Linux machines and 531 to 537 MB on
+a Mac. Streamlit's
 [published limits](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app) are about
-690 MB guaranteed and 2.7 GB at most, and may change without notice. That leaves some room, but it was measured
-on one computer, and many visitors at once were not tested. An app without visitors goes to sleep, so the first
+690 MB guaranteed and 2.7 GB at most, and may change without notice. That leaves about 100 MB, and many visitors
+at once were not tested. An app without visitors goes to sleep, so the first
 visit after a quiet day takes longer.
 
 After deploying, open every page once, ask the first example question (the answer should say 32.9%), open one SEC
 link, and try it on a phone. Only then add the address to the README.
+
+### Memory in the server log
+
+The app writes its memory use to the private log ("Manage app", only for people who can edit the repository):
+at `start`, when `ready`, and at each `new peak` at least 10 MB higher. Each line has `now_mb`, `peak_mb` and
+`limit_mb`, which is what the host allows if it says so. The log holds numbers only: no questions and nothing
+about visitors (`core/memory.py`). The figures above come from other machines, so do not mix them.
 
 ### If something goes wrong
 
