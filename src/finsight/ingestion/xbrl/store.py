@@ -7,7 +7,8 @@ Tables
 ``facts``          one row per (ticker, metric, unit, fiscal_year, fiscal_period) - enforced by the
                    primary key, so a normalisation bug that produced duplicates fails loudly.
 ``fact_versions``  every reported version of every value ("as originally reported").
-``filings``        catalogue of downloaded 10-K/10-Q documents (path, sha256, size).
+``filings``        every filing a fact cites, for its link. Only downloaded reports have a sha256
+                   and size; the rest are there for citation and have no searchable text.
 ``companies``      universe metadata (sector, fiscal year end) for coverage and peer queries.
 
 The store is a single-writer file: it is built by a batch job and read by everything else.
@@ -54,6 +55,8 @@ CREATE TABLE IF NOT EXISTS companies (
 );
 """
 
+STORAGE_FORMAT = "v1.0.0"  # readable by every DuckDB from 1.0; see scripts/check_database.py
+
 _FACT_COLS = (
     "ticker, cik, metric, tag, value, unit, period_type, start_date, end_date, fiscal_year, "
     "fiscal_period, form, filed, accession, derived"
@@ -64,7 +67,11 @@ class FactStore:
     def __init__(self, path: Path | str = ":memory:") -> None:
         if isinstance(path, Path):
             path.parent.mkdir(parents=True, exist_ok=True)
-        self._con = duckdb.connect(str(path))
+        # Asked for by name: the default depends on the DuckDB version that creates the file.
+        config = (
+            {} if str(path) == ":memory:" else {"storage_compatibility_version": STORAGE_FORMAT}
+        )
+        self._con = duckdb.connect(str(path), config=config)
         self._con.execute(_SCHEMA)
 
     # ------------------------------------------------------------------ lifecycle

@@ -20,6 +20,7 @@ companies:
     name: "Apple Inc."
     sector: Information Technology
     fiscal_year_end: "09-30"
+    split_dates: [2020-08-28]
     aliases: [Apple]
     known_gaps:
       interest_expense: "Apple stopped disclosing interest expense as a separate item after FY2023."
@@ -36,6 +37,7 @@ companies:
     name: "NVIDIA Corporation"
     sector: Information Technology
     fiscal_year_end: "01-31"
+    split_dates: [2021-07-19, 2024-06-07]
     aliases: [Nvidia]
     known_gaps:
       capex: "The FY2021 value is absent from the SEC companyfacts API (FY2022+ present)."
@@ -44,6 +46,7 @@ companies:
     name: "Alphabet Inc."
     sector: Communication Services
     fiscal_year_end: "12-31"
+    split_dates: [2022-07-15]
     aliases: [Alphabet, Google]
     known_gaps:
       depreciation_amortization: "Depreciation and amortization are separate lines; no single total tag."
@@ -54,6 +57,7 @@ companies:
     name: "Amazon.com, Inc."
     sector: Consumer Discretionary
     fiscal_year_end: "12-31"
+    split_dates: [2022-05-27]
     aliases: [Amazon, AWS]
     known_gaps:
       dividends_paid: "Amazon has never paid a dividend."
@@ -64,6 +68,7 @@ companies:
     name: "Tesla, Inc."
     sector: Consumer Discretionary
     fiscal_year_end: "12-31"
+    split_dates: [2020-08-28, 2022-08-24]
     aliases: [Tesla]
     known_gaps:
       depreciation_amortization: "No single D&A total in SEC companyfacts; only component tags exist."
@@ -100,6 +105,11 @@ companies:
     aliases: ["J&J"]
     known_gaps:
       operating_income: "J&J does not report an operating income line."
+    caution: >-
+      J&J separated its consumer business (Kenvue) in 2023. Revenue for 2021 to 2023 excludes that
+      business, but net income still includes it and, in 2023, the one-off gain from the separation. Net
+      income, net margin and returns for those years are not comparable with later ones.
+    caution_years: [2021, 2022, 2023]
 
   - ticker: PG
     name: "The Procter & Gamble Company"
@@ -113,6 +123,7 @@ companies:
     name: "Walmart Inc."
     sector: Consumer Staples
     fiscal_year_end: "01-31"
+    split_dates: [2024-02-23]
     aliases: [Walmart]
     known_gaps:
       research_and_development: "Walmart does not report R&D expense."

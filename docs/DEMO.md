@@ -1,0 +1,69 @@
+# Public demo
+
+One Streamlit process with no API key and no running cost. Rationale: [ADR-0013](adr/0013-self-contained-public-demo.md).
+
+| Label in the app | What it is |
+|---|---|
+| LIVE FINANCIAL CALCULATIONS | Figures, ratios, growth and comparisons from SEC data, worked out by tested code |
+| LIVE KEYWORD DOCUMENT SEARCH | Sentences quoted from 60 annual reports by BM25 search; no AI model |
+| RECORDED AI RESPONSES | All 49 answers of one `llama3.2:3b` run, re-graded, failures included |
+
+The search is weaker than the full system: recall@8 is 0.897 on dev questions and 0.533 on test
+companies, against 0.897 and 0.567 for hybrid search ([summary](../reports/evaluation_summary.md)).
+
+## Check everything on a Mac, in one command
+
+```bash
+bash scripts/verify_demo_mac.sh
+```
+
+To check only the app in Chrome while fixing something, add `--browser`. That is not a release check.
+
+It only reads your existing project, and it commits, merges and pushes nothing. Each run has its own folder
+under `demo_check/runs/` with logs, screenshots, `SUMMARY.md` and a zip without personal paths. It runs the
+checks GitHub runs, builds the data twice, exports exactly the files that would be published, installs that
+copy from `requirements.txt` alone, opens the data with the DuckDB installed there, and visits the app in
+Chrome three times in a row, on a desktop and on a phone. The build uses the same package versions as the release.
+
+## Build and run by hand
+
+```bash
+python scripts/build_demo_bundle.py     # writes demo_data/ (needs the saved SEC files, indexes and run)
+pip install -r requirements.txt
+streamlit run streamlit_app.py
+```
+
+`demo_data/` holds public SEC data only. The builder parses the facts again from the saved SEC
+responses, lists every filing they cite, leaves out local file paths, writes `manifest.json` with row counts and checksums, and stops if a
+local path, personal email address or key is left in any file. `scripts/check_demo_data.py` checks the result.
+
+## Deploy
+
+Not deployed yet. The release check ran on a Mac only. On a pull request, GitHub installs the demo on Linux,
+runs `scripts/verify_demo.py` and prints its memory use. **Read that number before deploying.**
+
+| Setting on <https://share.streamlit.io> | Value |
+|---|---|
+| Repository and branch | `Rizzzyyy1/grounded-sec-research-assistant`, `main` |
+| Main file | `streamlit_app.py` |
+| Python (Advanced settings) | 3.13 |
+| Packages | `requirements.txt` in the repository root, exact versions |
+| Settings file | `.streamlit/config.toml` |
+| Data | `demo_data/` in the repository, 28 MB; nothing is downloaded |
+| Secrets and environment variables | none; do not add any |
+
+**Memory is the main risk.** The demo peaked at 531 MB on a Mac. Streamlit's
+[published limits](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app) are about
+690 MB guaranteed and 2.7 GB at most, and may change without notice. That leaves some room, but it was measured
+on one computer, and many visitors at once were not tested. An app without visitors goes to sleep, so the first
+visit after a quiet day takes longer.
+
+After deploying, open every page once, ask the first example question (the answer should say 32.9%), open one SEC
+link, and try it on a phone. Only then add the address to the README.
+
+### If something goes wrong
+
+* **"Oh no" or a resource message:** open "Manage app" and read the log. Reboot once. If it returns, delete the
+  app and keep the demo local until memory use is lower.
+* **Undo a release:** `git revert -m 1 <merge commit>` on `main` and push. The app rebuilds by itself.
+* **Take it down:** delete the app on share.streamlit.io. The repository is not affected.

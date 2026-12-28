@@ -124,7 +124,9 @@ def _classify(fact: RawFact, fye: str) -> tuple[int, FiscalPeriod] | None:
         return year, FiscalPeriod.FY if quarter == 4 else FiscalPeriod(f"Q{quarter}")
     days = (fact.end - fact.start).days
     if days in _ANNUAL:
-        return year, FiscalPeriod.FY
+        # Some filers (Amazon) also report trailing twelve months in 10-Qs. Those are a year long
+        # but end mid-year, so they are not a fiscal year.
+        return (year, FiscalPeriod.FY) if quarter == 4 else None
     if days in _QUARTER:
         return year, FiscalPeriod(f"Q{quarter}")
     return None

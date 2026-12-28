@@ -31,25 +31,9 @@ The selection is deliberately adversarial for the pipeline:
 
 ## 3. Canonical metrics (XBRL)
 
-`ingestion/xbrl/concepts.py` maps company-specific `us-gaap` tags to canonical metrics with
-**ordered fallbacks**. Initial set:
-
-| Canonical metric | Statement | Type | Primary tag(s) (first that exists wins) |
-|---|---|---|---|
-| `revenue` | Income | duration | `Revenues`, `RevenueFromContractWithCustomerExcludingAssessedTax`, `SalesRevenueNet` |
-| `cost_of_revenue` | Income | duration | `CostOfRevenue`, `CostOfGoodsAndServicesSold` |
-| `gross_profit` | Income | duration | `GrossProfit` (else `revenue − cost_of_revenue`; `n/a` for banks) |
-| `operating_income` | Income | duration | `OperatingIncomeLoss` |
-| `net_income` | Income | duration | `NetIncomeLoss`, `ProfitLoss` |
-| `eps_diluted` | Income | duration | `EarningsPerShareDiluted` |
-| `total_assets` | Balance | instant | `Assets` |
-| `total_liabilities` | Balance | instant | `Liabilities` (else `Assets − StockholdersEquity`) |
-| `shareholders_equity` | Balance | instant | `StockholdersEquity` |
-| `cash_and_equivalents` | Balance | instant | `CashAndCashEquivalentsAtCarryingValue` |
-| `long_term_debt` | Balance | instant | `LongTermDebtNoncurrent`, `LongTermDebt` |
-| `operating_cash_flow` | Cash flow | duration | `NetCashProvidedByUsedInOperatingActivities` |
-| `capex` | Cash flow | duration | `PaymentsToAcquirePropertyPlantAndEquipment` |
-| `free_cash_flow` | derived | duration | `operating_cash_flow − capex` |
+`ingestion/xbrl/concepts.py` maps company-specific `us-gaap` tags to 27 canonical metrics with **ordered
+fallbacks**. The full list, every ratio formula and the path from filing to answer are in the
+[data dictionary](DATA_DICTIONARY.md).
 
 Derived metrics are computed in `analytics/`, never stored as if reported. Every derived value
 returns its **inputs and formula** so it can be audited in the answer.
@@ -94,6 +78,23 @@ These are the details that separate a demo from a system a financial analyst wou
     identity reconciles (Tesla's 2019-2021 balance sheets need all three).
 13. **The latest restated value wins.** FY2024 revenue in `facts` comes from the FY2025 10-K when
     it was re-reported there; the as-originally-reported value is in `fact_versions`.
+14. **A year-long period is not always a fiscal year.** Amazon's 10-Qs report trailing twelve months for
+    net income, cash flow, capex and depreciation. A year-long period counts as annual only if it ends
+    at the company's fiscal year end. Until 2026-12-27 these overwrote Amazon's fiscal 2025 figures and
+    created a false fiscal 2026. Run `finsight ingest` again if your database is older.
+15. **The obvious tag can be the wrong line.** J&J tags reported research spending as
+    `ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost`; its `ResearchAndDevelopmentExpense`
+    holds only acquired projects ($109M against $14,665M for 2025).
+16. **Per-share values change basis at a stock split.** A 10-K restates only three years, so older years keep
+    pre-split values. Split dates are in `configs/universe.yaml` and comparisons across one are refused.
+17. **The newest value of a year-end balance is often in a 10-Q.** Each quarterly report repeats the last
+    year-end balance sheet, so an annual figure can cite a filing outside any list of 10-Ks. The demo
+    builder looks up every filing the figures cite in the SEC's filing index.
+18. **A row in `filings` is not always a report you can search.** Rows without `sha256` are listed only so a
+    figure can link to its source. Count reports with `WHERE sha256 IS NOT NULL`.
+19. **A DuckDB 2 file does not open in DuckDB 1.** Its default file format is newer. `FactStore` asks for the
+    `v1.0.0` format by name, the project requires `duckdb<2`, and `scripts/check_database.py` opens the
+    published file with the DuckDB of the clean installation.
 
 ## 5. Coverage report (Phase 1 deliverable)
 

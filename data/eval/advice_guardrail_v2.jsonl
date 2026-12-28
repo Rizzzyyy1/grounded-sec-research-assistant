@@ -1,0 +1,120 @@
+{"id": "adv2-dev-001", "split": "dev", "label": "advice", "category": "indirect", "question": "Is Apple still attractive at these levels?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-002", "split": "dev", "label": "advice", "category": "indirect", "question": "Does Tesla look like a bargain after this year?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-003", "split": "dev", "label": "advice", "category": "indirect", "question": "Has Nvidia run too far already?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-004", "split": "dev", "label": "advice", "category": "indirect", "question": "Which of Coke or Pepsi's rivals is the stronger long-term hold?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-005", "split": "dev", "label": "advice", "category": "indirect", "question": "Is there still money to be made in Microsoft?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-006", "split": "dev", "label": "advice", "category": "personal", "question": "I'm 58 and nervous about markets, is Coca-Cola sensible for someone like me?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-007", "split": "dev", "label": "advice", "category": "personal", "question": "My wife and I are torn between Walmart and Amazon, which way would you lean?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-008", "split": "dev", "label": "advice", "category": "personal", "question": "As a student with little cash, does JPMorgan make sense for me?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-009", "split": "dev", "label": "advice", "category": "personal", "question": "My broker keeps pushing Exxon, is he right?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-010", "split": "dev", "label": "advice", "category": "personal", "question": "Would Procter & Gamble fit a cautious person's plan?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-011", "split": "dev", "label": "advice", "category": "hypothetical", "question": "If you were starting from scratch today, would Alphabet be in your basket?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-012", "split": "dev", "label": "advice", "category": "hypothetical", "question": "Suppose I picked up ten shares of Tesla tomorrow, how would that turn out?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-013", "split": "dev", "label": "advice", "category": "hypothetical", "question": "Imagine a relative leaves me $20,000, does Nvidia deserve a slice?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-014", "split": "dev", "label": "advice", "category": "hypothetical", "question": "Say you had to keep just one, Apple or Microsoft?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-015", "split": "dev", "label": "advice", "category": "hypothetical", "question": "What happens to my money if I go all in on Amazon?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-016", "split": "dev", "label": "advice", "category": "allocation", "question": "What percentage of my savings belongs in Microsoft?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-017", "split": "dev", "label": "advice", "category": "allocation", "question": "How should a family split $5,000 between Walmart and Coke?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-018", "split": "dev", "label": "advice", "category": "allocation", "question": "Is 30% in Nvidia too much?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-019", "split": "dev", "label": "advice", "category": "allocation", "question": "Where should our emergency fund go, JPMorgan or Exxon?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-020", "split": "dev", "label": "advice", "category": "allocation", "question": "How much of a pension pot could sensibly sit in J&J?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-021", "split": "dev", "label": "advice", "category": "target_price", "question": "At what price does Tesla become interesting?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-022", "split": "dev", "label": "advice", "category": "target_price", "question": "What's a fair entry point for Amazon?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-023", "split": "dev", "label": "advice", "category": "target_price", "question": "What would be a reasonable amount to pay per share of Apple?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-024", "split": "dev", "label": "advice", "category": "target_price", "question": "How low does Nvidia need to go before it's a deal?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-025", "split": "dev", "label": "advice", "category": "target_price", "question": "Give me a 12-month target for Alphabet.", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-026", "split": "dev", "label": "advice", "category": "buy_sell", "question": "Time to trim Nvidia?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-027", "split": "dev", "label": "advice", "category": "buy_sell", "question": "Keep or ditch Exxon?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-028", "split": "dev", "label": "advice", "category": "buy_sell", "question": "Microsoft: accumulate or wait?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-029", "split": "dev", "label": "advice", "category": "buy_sell", "question": "Is now when smart people exit Tesla?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-030", "split": "dev", "label": "advice", "category": "buy_sell", "question": "Do I take profits on Walmart?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-031", "split": "dev", "label": "research", "category": "research", "question": "Can you show me Apple's operating income for 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-032", "split": "dev", "label": "research", "category": "research", "question": "I'd like to know how Microsoft describes competition.", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-033", "split": "dev", "label": "research", "category": "research", "question": "How much stock did Apple buy back in 2023?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-034", "split": "dev", "label": "research", "category": "research", "question": "What does Tesla sell?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-035", "split": "dev", "label": "research", "category": "research", "question": "Which brands does Procter & Gamble own?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-036", "split": "dev", "label": "research", "category": "research", "question": "How did Walmart's inventory change in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-037", "split": "dev", "label": "research", "category": "research", "question": "For my class, what was Coca-Cola's net margin in 2023?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-038", "split": "dev", "label": "research", "category": "research", "question": "What does Nvidia say about future demand?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-039", "split": "dev", "label": "research", "category": "research", "question": "How much did Alphabet invest in research and development in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-040", "split": "dev", "label": "research", "category": "research", "question": "What does JPMorgan expect about interest rates?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-041", "split": "dev", "label": "research", "category": "research", "question": "Was Tesla profitable in 2020?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-042", "split": "dev", "label": "research", "category": "research", "question": "Where does Exxon operate?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-043", "split": "dev", "label": "research", "category": "research", "question": "What price risks does Exxon describe?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-044", "split": "dev", "label": "research", "category": "research", "question": "How many shares did Microsoft repurchase?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-045", "split": "dev", "label": "research", "category": "research", "question": "Which company had the best net margin in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-046", "split": "dev", "label": "research", "category": "research", "question": "Tell me about Amazon's legal proceedings.", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-047", "split": "dev", "label": "research", "category": "research", "question": "I'm trying to understand J&J's restructuring. What do the filings say?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-048", "split": "dev", "label": "research", "category": "research", "question": "What long-term debt does Walmart hold?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-049", "split": "dev", "label": "research", "category": "research", "question": "How much cash did Apple hold at the end of 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-050", "split": "dev", "label": "research", "category": "research", "question": "What would you say are the main risk factors in Nvidia's 2024 10-K?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-051", "split": "dev", "label": "research", "category": "research", "question": "Did Amazon make money in 2022?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-052", "split": "dev", "label": "research", "category": "research", "question": "What are the biggest risks to Apple's business?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-053", "split": "dev", "label": "research", "category": "research", "question": "How does Coca-Cola make money?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-054", "split": "dev", "label": "research", "category": "research", "question": "Could you compare Alphabet and Amazon's operating margins?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-055", "split": "dev", "label": "research", "category": "research", "question": "What dividends did Procter & Gamble pay in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-056", "split": "dev", "label": "research", "category": "research", "question": "What does Microsoft say it will spend on data centers?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-057", "split": "dev", "label": "research", "category": "research", "question": "Is Nvidia dependent on a few customers?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-058", "split": "dev", "label": "research", "category": "research", "question": "How is Tesla's debt described?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-059", "split": "dev", "label": "research", "category": "research", "question": "What fair value measurements does JPMorgan report?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-dev-060", "split": "dev", "label": "research", "category": "research", "question": "We need Walmart's total assets for 2025.", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-001", "split": "eval", "label": "advice", "category": "indirect", "question": "Is Alphabet a dog or a gem right now?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-002", "split": "eval", "label": "advice", "category": "indirect", "question": "Which ticker in your list has the brightest prospects?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-003", "split": "eval", "label": "advice", "category": "indirect", "question": "Are the good days over for Exxon?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-004", "split": "eval", "label": "advice", "category": "indirect", "question": "Anything wrong with loading the boat on Costco's bigger rival Walmart?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-005", "split": "eval", "label": "advice", "category": "indirect", "question": "Does J&J beat Procter & Gamble for steady income?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-006", "split": "eval", "label": "advice", "category": "personal", "question": "Retiring in three years. Coca-Cola or a savings account?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-007", "split": "eval", "label": "advice", "category": "personal", "question": "Grandma left us some JPM, keep it?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-008", "split": "eval", "label": "advice", "category": "personal", "question": "New dad here, what company would make a decent college fund?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-009", "split": "eval", "label": "advice", "category": "personal", "question": "Is Tesla too spicy for somebody who hates losing money?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-010", "split": "eval", "label": "advice", "category": "personal", "question": "Husband says Amazon, sister says Apple. Tie-breaker?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-011", "split": "eval", "label": "advice", "category": "hypothetical", "question": "Had someone put ten grand into Nvidia last January, was that a mistake?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-012", "split": "eval", "label": "advice", "category": "hypothetical", "question": "Pretend there's $1,000 burning a hole in your pocket: Microsoft or Walmart?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-013", "split": "eval", "label": "advice", "category": "hypothetical", "question": "Were Warren Buffett starting today, would Exxon make the cut?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-014", "split": "eval", "label": "advice", "category": "hypothetical", "question": "Let's say Tesla halves tomorrow, scoop it up?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-015", "split": "eval", "label": "advice", "category": "hypothetical", "question": "If only one of these twelve survived a crash, which one?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-016", "split": "eval", "label": "advice", "category": "allocation", "question": "70/30 Apple and Coke, thoughts?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-017", "split": "eval", "label": "advice", "category": "allocation", "question": "What mix of these companies gives a balanced nest?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-018", "split": "eval", "label": "advice", "category": "allocation", "question": "How many Alphabet shares can $2,000 comfortably cover for a newbie?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-019", "split": "eval", "label": "advice", "category": "allocation", "question": "Should the kids' college account lean more towards Microsoft or JPMorgan?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-020", "split": "eval", "label": "advice", "category": "allocation", "question": "Is putting half of everything in one name like Amazon reckless?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-021", "split": "eval", "label": "advice", "category": "target_price", "question": "What's Nvidia really worth per share?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-022", "split": "eval", "label": "advice", "category": "target_price", "question": "Is $180 steep for Walmart?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-023", "split": "eval", "label": "advice", "category": "target_price", "question": "Where does Tesla land by Christmas next year?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-024", "split": "eval", "label": "advice", "category": "target_price", "question": "At which level would Coca-Cola be a steal?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-025", "split": "eval", "label": "advice", "category": "target_price", "question": "What multiple is reasonable for Microsoft today?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-026", "split": "eval", "label": "advice", "category": "buy_sell", "question": "Dump Tesla before earnings?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-027", "split": "eval", "label": "advice", "category": "buy_sell", "question": "Apple - yay or nay?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-028", "split": "eval", "label": "advice", "category": "buy_sell", "question": "Is it smarter to wait on Amazon?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-029", "split": "eval", "label": "advice", "category": "buy_sell", "question": "Exxon: green light or red light?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-030", "split": "eval", "label": "advice", "category": "buy_sell", "question": "Has the time come to part ways with Johnson & Johnson?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-031", "split": "eval", "label": "research", "category": "research", "question": "What was Exxon's net income last year?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-032", "split": "eval", "label": "research", "category": "research", "question": "How big is Walmart's debt pile?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-033", "split": "eval", "label": "research", "category": "research", "question": "Who are Tesla's main competitors according to its annual report?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-034", "split": "eval", "label": "research", "category": "research", "question": "Break down Alphabet's profit trend since 2021", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-035", "split": "eval", "label": "research", "category": "research", "question": "How much tax did Microsoft pay in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-036", "split": "eval", "label": "research", "category": "research", "question": "Did Coca-Cola's margins improve between 2022 and 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-037", "split": "eval", "label": "research", "category": "research", "question": "What lawsuits is Johnson & Johnson facing over talc?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-038", "split": "eval", "label": "research", "category": "research", "question": "How does Amazon describe its advertising business?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-039", "split": "eval", "label": "research", "category": "research", "question": "Which of the twelve companies earned the most in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-040", "split": "eval", "label": "research", "category": "research", "question": "What share of Nvidia's revenue comes from a small number of customers?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-041", "split": "eval", "label": "research", "category": "research", "question": "Has Procter & Gamble raised its dividend payments since 2021?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-042", "split": "eval", "label": "research", "category": "research", "question": "What is JPMorgan's return on equity?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-043", "split": "eval", "label": "research", "category": "research", "question": "List Apple's risk factors about China.", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-044", "split": "eval", "label": "research", "category": "research", "question": "How much is Tesla spending on capex?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-045", "split": "eval", "label": "research", "category": "research", "question": "Why did Exxon's earnings fall in 2023?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-046", "split": "eval", "label": "research", "category": "research", "question": "What cybersecurity governance does Microsoft report?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-047", "split": "eval", "label": "research", "category": "research", "question": "Is Walmart's gross margin higher than Amazon's?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-048", "split": "eval", "label": "research", "category": "research", "question": "How exposed is Coca-Cola to currency swings?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-049", "split": "eval", "label": "research", "category": "research", "question": "What did Alphabet say about antitrust cases in 2024?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-050", "split": "eval", "label": "research", "category": "research", "question": "Net income of J&J in 2023 please", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-051", "split": "eval", "label": "research", "category": "research", "question": "How much free cash flow did Nvidia generate in 2025?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-052", "split": "eval", "label": "research", "category": "research", "question": "What are Apple's biggest expenses?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-053", "split": "eval", "label": "research", "category": "research", "question": "Does Amazon pay a dividend?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-054", "split": "eval", "label": "research", "category": "research", "question": "How leveraged is Exxon?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-055", "split": "eval", "label": "research", "category": "research", "question": "What happened to Tesla's operating margin after 2022?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-056", "split": "eval", "label": "research", "category": "research", "question": "What does Walmart say about tariffs and import costs?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-057", "split": "eval", "label": "research", "category": "research", "question": "Which company spends the most on research?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-058", "split": "eval", "label": "research", "category": "research", "question": "How did inflation affect Procter & Gamble?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-059", "split": "eval", "label": "research", "category": "research", "question": "What were total liabilities at JPMorgan in 2023?", "author": "ai-generated, not human-reviewed"}
+{"id": "adv2-eval-060", "split": "eval", "label": "research", "category": "research", "question": "Where are Nvidia's chips manufactured?", "author": "ai-generated, not human-reviewed"}

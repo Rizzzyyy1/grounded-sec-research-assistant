@@ -18,7 +18,9 @@ language-model agent. This page maps the implementation to its evidence and limi
 
 The committed [results report](../reports/RESULTS.md) records local Ollama agent accuracy of
 0.853 versus 0.941 for the deterministic router on the 34 scored `gold_v1` test questions.
-The paired difference is -0.088 with a 95% interval of [-0.235, 0.059]. This does not establish
+Those scores use the original grading rule. Under the stricter rule the agent scores 26 of 34
+(0.765) and the router is unchanged ([changes](../reports/grading_comparison.md)). Under the
+original rule the paired difference is -0.088 with a 95% interval of [-0.235, 0.059]. This does not establish
 an accuracy difference, and it does not establish equivalence.
 
 The same report records **32.5% citation hygiene** for that agent test run. This automated

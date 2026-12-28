@@ -16,7 +16,10 @@ def contains_all(text: str, names: Sequence[str]) -> bool:
 
 
 def rule_correct(expected: Expected, answer: Answer) -> bool | None:
-    """Rule-based correctness, or ``None`` when the example needs a judge or retrieval scoring.
+    """Rule v1: correctness within a relative tolerance, or ``None`` when a judge is needed.
+
+    Kept so published scores stay reproducible. New runs are graded with the stricter rule v2 in
+    :mod:`finsight.evaluation.grading`.
 
     * abstain expected  -> the system must have abstained;
     * otherwise         -> it must not have abstained, must contain the expected names, and its

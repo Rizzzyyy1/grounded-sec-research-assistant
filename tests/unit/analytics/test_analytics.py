@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import pytest
 from hypothesis import given
@@ -16,6 +17,7 @@ from finsight.analytics.ratios import (
     average,
     cagr,
     compute_ratio,
+    format_usd,
     format_value,
     safe_div,
     yoy,
@@ -75,6 +77,36 @@ def test_days_metrics_and_formatting() -> None:
     assert format_value(1.5, "multiple") == "1.50x"
     assert format_value(12.34, "days") == "12.3 days"
     assert format_value(1234567.0, "usd") == "$1,234,567"
+
+
+@pytest.mark.parametrize(
+    ("value", "scale", "text"),
+    [
+        (1_234_567.0, "dollars", "$1,234,567"),
+        (-1_234_567.0, "dollars", "-$1,234,567"),
+        (0.0, "dollars", "$0"),
+        (-0.2, "dollars", "$0"),
+        (950.0, "dollars", "$950"),
+        (19_842e6, "million", "$19,842 million"),
+        (-2_722e6, "million", "-$2,722 million"),
+        (0.0, "million", "$0 million"),
+        (400_000.0, "million", "$400,000"),  # not "$0 million"
+        (-400_000.0, "million", "-$400,000"),
+        (391_035e6, "billion", "$391.0 billion"),
+        (-2.722e9, "billion", "-$2.7 billion"),
+        (40e6, "billion", "$40,000,000"),
+    ],
+)
+def test_dollars_are_exact_unless_a_scale_is_named(value: float, scale: Any, text: str) -> None:
+    assert format_usd(value, scale) == text
+    assert format_value(value, "usd", scale) == text
+
+
+def test_formatting_negative_and_zero_ratios() -> None:
+    assert format_value(-0.051, "ratio") == "-5.1%"
+    assert format_value(0.0, "ratio") == "0.0%"
+    assert format_value(0.0, "multiple") == "0.00x"
+    assert format_value(0.462, "ratio", "million") == "46.2%"  # the scale only concerns dollars
 
 
 def test_growth_helpers() -> None:

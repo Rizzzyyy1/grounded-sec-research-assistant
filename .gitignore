@@ -45,8 +45,14 @@ reports/runs/*
 
 # --- local vector store / duckdb
 *.duckdb
+!demo_data/facts.duckdb
 *.duckdb.wal
 qdrant_storage/
 
 # run logs
 reports/*.log
+
+# demo check
+.venv-demo/
+.venv-deploy/
+demo_check/

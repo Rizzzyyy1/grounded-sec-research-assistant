@@ -13,6 +13,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
@@ -152,8 +153,8 @@ def process_corpus(
     report = CorpusReport(chunks_path=out_path)
     all_chunks: list[Chunk] = []
     for row in catalogue.itertuples():
-        if not row.local_path:
-            continue
+        if pd.isna(row.local_path) or not row.local_path:
+            continue  # listed only so that a figure can cite it; there is no text to split
         ref = ref_from_row(row)
         try:
             chunks, stats = process_filing(ref, Path(row.local_path).read_bytes(), cfg)

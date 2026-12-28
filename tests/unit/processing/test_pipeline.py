@@ -122,6 +122,15 @@ def test_unparseable_or_missing_filings_are_reported_not_fatal(tmp_path: Path) -
     assert len(missing.failures) == 1
 
 
+def test_a_filing_listed_only_for_citation_is_not_split(tmp_path: Path) -> None:
+    """Next to downloaded reports, pandas stores a missing path as NaN, which counts as true."""
+    downloaded = _catalogue(tmp_path, html=DOC)
+    cited = downloaded.assign(accession="0000320193-25-000001", local_path=float("nan"))
+    both = pd.concat([downloaded.astype({"local_path": object}), cited])
+    report = process_corpus(both, CFG, tmp_path / "chunks.parquet")
+    assert len(report.stats) == 1 and report.failures == []
+
+
 def test_rows_without_a_local_path_are_skipped(tmp_path: Path) -> None:
     catalogue = _catalogue(tmp_path, html=DOC)
     catalogue["local_path"] = None

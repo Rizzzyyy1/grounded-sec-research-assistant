@@ -1,0 +1,13 @@
+[theme]
+primaryColor = "#1F5FAE"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F6F8"
+textColor = "#1B2430"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+# Visitors do not need the Deploy button or the developer menu.
+toolbarMode = "viewer"

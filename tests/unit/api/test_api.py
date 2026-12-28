@@ -312,3 +312,49 @@ def test_resolve_llm_ollama_unreachable_is_none_not_an_exception(
     factory, provider = _resolve_llm(Settings(llm_provider="ollama"))
     assert factory is None
     assert provider == "none: llm_provider=ollama but not reachable at http://localhost:11434"
+
+
+# ------------------------------------------------------------------ growth and search
+def test_companies_list_their_years(client: TestClient) -> None:
+    rows = {c["ticker"]: c for c in client.get("/v1/companies").json()}
+    assert rows["AAPL"]["fiscal_years"] == [2022, 2023, 2024]
+    assert rows["AAPL"]["latest_year_ended"] == "2024-09-28"
+    assert rows["TSLA"]["fiscal_years"] == [] and rows["TSLA"]["latest_year_ended"] is None
+
+
+def test_growth_endpoint_returns_figures_and_rates(client: TestClient) -> None:
+    params = {"metric": "revenue", "start": 2022, "end": 2024}
+    body = client.get("/v1/companies/AAPL/growth", params=params).json()
+    assert body["total_growth"] == "17.6%" and body["annual_growth"] == "8.5%"
+    assert body["end"] == "$391,035 million" and body["unavailable"] is None
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"metric": "revenue", "start": 2024, "end": 2022},
+        {"metric": "revenue", "start": 2010, "end": 2024},
+        {"metric": "charisma", "start": 2022, "end": 2024},
+    ],
+)
+def test_growth_endpoint_rejects_what_it_cannot_compute(
+    client: TestClient, params: dict[str, Any]
+) -> None:
+    assert client.get("/v1/companies/AAPL/growth", params=params).status_code == 422
+
+
+def test_financial_points_link_to_their_filing(client: TestClient) -> None:
+    body = client.get("/v1/companies/AAPL/financials", params={"metrics": "revenue"}).json()
+    assert all(p["source_url"].startswith("https://") for p in body["metrics"]["revenue"])
+
+
+def test_search_respects_company_and_year(client: TestClient) -> None:
+    params = {"q": "manufacturing in China", "ticker": "AAPL", "year": 2023}
+    passages = client.get("/v1/search", params=params).json()["passages"]
+    assert passages and {(p["ticker"], p["fiscal_year"]) for p in passages} == {("AAPL", 2023)}
+    assert "outsourcing" in passages[0]["text"]
+
+
+def test_search_rejects_a_company_or_query_it_cannot_use(client: TestClient) -> None:
+    assert client.get("/v1/search", params={"q": "risk", "ticker": "NFLX"}).status_code == 404
+    assert client.get("/v1/search", params={"q": "a"}).status_code == 422

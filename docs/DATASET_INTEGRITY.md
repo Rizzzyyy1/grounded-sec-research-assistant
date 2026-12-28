@@ -5,13 +5,18 @@ system was never shown. Read it before quoting any accuracy or citation-hygiene 
 evidence of generalization, and before adding a new fix that might be tuned against a split this
 page says is no longer clean.
 
-## The three files, and their actual status today
+## The files, and their actual status today
 
 | File | Rows | Status | Why |
 |---|---|---|---|
-| `data/eval/gold_v1.jsonl`, split `dev` | ~103 | **Tuning set. Never a holdout.** | By design (`docs/EVALUATION.md` §2): "dev" means used for tuning. Every fix in this project that needed a numeric/router signal was checked against dev first. |
-| `data/eval/gold_v1.jsonl`, split `test` | ~44 | **Frozen scoring split; no longer a blind holdout.** | Individual retrieval failures were inspected for `ERROR_ANALYSIS.md` §1 and informed subsequent citation work. Numeric and abstention grading are mechanical, but automatic grading does not prevent development from adapting to observed failures or repeated scores. Treat current results as measurements on an exposed split, not independent evidence of generalization. |
+| `data/eval/gold_v1.jsonl`, split `dev` | 98 (69 scored for answers, 29 for retrieval) | **Tuning set. Never a holdout.** | By design (`docs/EVALUATION.md` §2): "dev" means used for tuning. Every fix in this project that needed a numeric/router signal was checked against dev first. |
+| `data/eval/gold_v1.jsonl`, split `test` | 49 (34 scored for answers, 15 for retrieval) | **Frozen scoring split; no longer a blind holdout.** | Individual retrieval failures were inspected for `ERROR_ANALYSIS.md` §1 and informed subsequent citation work. Numeric and abstention grading are mechanical, but automatic grading does not prevent development from adapting to observed failures or repeated scores. Treat current results as measurements on an exposed split, not independent evidence of generalization. |
 | `data/eval/gold_v2_draft.jsonl` | 38 | **Fully in-sample. Not a holdout in any sense.** | Run as a whole dozens of times across this project's sessions (`reports/runs/*-agent-ollama-natural*`, `*-agent-ollama-omitted-citation-subset*`) and used to *find and fix* specific bugs: the advice-guardrail hole (`ERROR_ANALYSIS.md` §3b, all 4 naturally-phrased advice questions), the ratio-phrasing router gap (`nat-ratio-009`/`nat-ratio-010`, §3e), the citation-attribution mechanism itself (`nat-txt-027` through `038`, §3f/3g - individual rows read line-by-line against their actual retrieved passages to calibrate thresholds), and the ISO-27001 warning-suppression bug (`nat-txt-035`, §3g). At least 20 of the 38 rows are cited by exact ID somewhere in `ERROR_ANALYSIS.md`; the remaining rows were read as part of the same full-file passes even where not individually quoted. **No question in this file has ever been an untouched holdout, and none should be described as one.** |
+| `data/eval/advice_guardrail_v1.jsonl` | 96 | **In-sample.** | Written with AI help while the advice rules were being changed. First-try results per batch are in `docs/EVALUATION.md` §2.1b; the regression test over this file is not evidence about new phrasings. |
+| `data/eval/advice_guardrail_v2.jsonl` | 120 | `dev` **in-sample**; `eval` **run once, then used for development**. | `eval` was written after the rules were frozen, but by the same AI model that wrote the rules. Report the first run (27/30 and 26/30) and nothing later as new evidence. |
+| `data/eval/question_handling_v3.jsonl` | 164 | `dev` **in-sample**; `eval` **run once, now seen**. | First run at `d79af37`: 47/50, 47/50, 19/20, 20/20. Reading the answers led to fixes for five research questions; the advice misses were left alone. |
+| `data/eval/financial_check_v2.jsonl` | 61 | **Run once, now seen.** | First run at `64888a4`: 58/61. The misses were then fixed. |
+| `data/eval/financial_check_v1.jsonl` | 48 | **In-sample after its first run** (46/48). | Expected answers are independent of the project's code; the questions are AI-written. |
 
 ## What this means for numbers already in the README
 

@@ -240,6 +240,21 @@ flowchart LR
 The same code runs embedded (dev, CI) or against the Qdrant server (compose) by changing one
 setting; no application code differs between the two.
 
+The public demo is a third arrangement: one Streamlit process that starts the API in a background thread. It
+uses the same API and pages, with keyword search and no model
+([ADR-0013](adr/0013-self-contained-public-demo.md), [DEMO](DEMO.md)).
+
+```mermaid
+flowchart LR
+    v([Visitor]) --> st
+    subgraph host [one Streamlit process]
+        st[Pages] --> api[FastAPI in a thread]
+        api --> calc[Calculators] --> f[(facts.duckdb)]
+        api --> kw[Keyword search] --> b[(BM25 + passages)]
+        st --> rec[(Recorded AI answers)]
+    end
+```
+
 ## 7. Cross-cutting concerns
 
 | Concern | Where |

@@ -9,7 +9,7 @@ description = "Grounded, citation-first financial research assistant: hybrid RAG
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [{ name = "Rizwan Ahmed" }]
+authors = [{ name = "Rizwan Ahmmed" }]
 keywords = ["rag", "llm", "finance", "sec-edgar", "xbrl", "retrieval", "evaluation"]
 classifiers = [
     "Programming Language :: Python :: 3",
@@ -35,7 +35,7 @@ dependencies = [
 # Phase 1-2: data layer + parsing
 data = [
     "httpx>=0.27",
-    "duckdb>=1.0",
+    "duckdb>=1.2,<2",  # DuckDB 2 writes files that 1.x cannot open; the public demo runs 1.x
     "pandas>=2.2",
     "pyarrow>=16",
     "lxml>=5.2",
@@ -63,7 +63,7 @@ eval = ["scipy>=1.13", "scikit-learn>=1.5", "matplotlib>=3.9"]
 notebooks = ["nbformat>=5.10", "nbclient>=0.10", "ipykernel>=6.29", "matplotlib>=3.9"]
 # Phase 7: serving
 api = ["fastapi>=0.111", "uvicorn[standard]>=0.30", "sse-starlette>=2.1"]
-ui = ["streamlit>=1.36", "plotly>=5.22", "httpx>=0.27", "pandas>=2.2"]
+ui = ["streamlit>=1.50", "plotly>=5.22", "httpx>=0.27", "pandas>=2.2"]
 # Tooling
 dev = [
     "pytest>=8.2",
@@ -71,8 +71,9 @@ dev = [
     "pytest-asyncio>=0.23",
     "hypothesis>=6.100",
     "respx>=0.21",
-    "ruff>=0.5",
+    "ruff==0.16.9",  # exact: formatting rules change between versions. Same in .pre-commit-config
     "mypy>=1.10",
+    "playwright>=1.45",  # scripts/browser_check.py
     "import-linter>=2.0",
     "types-PyYAML",
     "pre-commit>=3.7",

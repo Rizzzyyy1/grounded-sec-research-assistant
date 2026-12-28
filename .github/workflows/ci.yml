@@ -44,3 +44,22 @@ jobs:
         with:
           name: coverage
           path: coverage.xml
+
+  demo:
+    # The public demo installs from requirements.txt alone, so its data must open there.
+    name: Public demo (clean install)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install as the demo host does
+        run: pip install -r requirements.txt
+      - name: The demo data opens in this DuckDB version
+        if: hashFiles('demo_data/facts.duckdb') != ''
+        run: python scripts/check_database.py demo_data/facts.duckdb --requirements requirements.txt
+      - name: The demo answers correctly on Linux, and its memory use
+        # The host runs Linux with about 690 MB guaranteed; "peak_memory_mb" is printed at the end.
+        if: hashFiles('demo_data/facts.duckdb') != ''
+        run: python scripts/verify_demo.py --out demo_check/ci

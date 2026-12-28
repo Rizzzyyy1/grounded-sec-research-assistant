@@ -50,6 +50,11 @@ class CompanyOut(_Out):
     sector: str
     fiscal_year_end: str
     known_gaps: dict[str, str]
+    caution: str | None = None
+    caution_years: tuple[int, ...] = ()
+    #: Annual figures in this dataset; newer filings may exist.
+    fiscal_years: list[int]
+    latest_year_ended: str | None
 
 
 class MetricPoint(_Out):
@@ -60,6 +65,7 @@ class MetricPoint(_Out):
     period_end: str
     xbrl_tag: str
     derived: bool
+    source_url: str | None = Field(description="The SEC filing, or null if it is not catalogued")
 
 
 class FinancialsResponse(_Out):
@@ -87,6 +93,23 @@ class RatiosResponse(_Out):
     ratios: dict[str, RatioSeries]
 
 
+class GrowthOut(_Out):
+    """Output of the ``compute_growth`` tool: every figure is calculated there, already rounded."""
+
+    ticker: str
+    metric: str
+    label: str
+    start_year: int
+    end_year: int
+    start: str
+    end: str
+    absolute_change: str | None = None
+    total_growth: str | None = Field(default=None, description="Cumulative over the whole period")
+    annual_growth: str | None = Field(default=None, description="Compound annual rate")
+    change_in_points: str | None = None
+    unavailable: str | None = Field(default=None, description="Why no percentage is given")
+
+
 class PassageOut(_Out):
     chunk_id: str
     ticker: str
@@ -96,6 +119,11 @@ class PassageOut(_Out):
     item_title: str
     source_url: str
     text: str
+
+
+class SearchResponse(_Out):
+    query: str
+    passages: list[PassageOut]
 
 
 class HealthOut(_Out):

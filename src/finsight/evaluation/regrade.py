@@ -1,0 +1,152 @@
+"""Re-grade a recorded run with rule v2, without touching the run.
+
+The recorded answers and their original grades are inputs here and are never rewritten. Each
+reference answer is first recomputed from the fact store, separately from the code that wrote the
+gold file; one that cannot be reproduced leaves its question ``unverified`` rather than guessed.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from finsight.analytics.growth import measure_change
+from finsight.analytics.ratios import RATIOS, RatioError, compute_ratio
+from finsight.core.schemas import Answer, QueryAnalysis, QueryType
+from finsight.evaluation.datasets import GoldExample
+from finsight.evaluation.grading import Grade, Verdict, grade
+from finsight.ingestion.xbrl.store import FactStore
+from finsight.retrieval.query_analysis import QueryAnalyzer
+
+_CLOSE = 1e-6
+
+
+@dataclass(frozen=True)
+class Regraded:
+    example_id: str
+    question: str
+    answer: Answer | None
+    original: bool | None
+    verdict: Verdict
+
+    @property
+    def changed(self) -> bool:
+        now = {Grade.CORRECT: True, Grade.NOT_EVALUATED: None}.get(self.verdict.grade, False)
+        return self.original is not now
+
+    @property
+    def failed_response(self) -> bool:
+        """The model printed a tool call instead of an answer."""
+        return self.answer is not None and self.answer.text.lstrip().startswith('{"name"')
+
+
+def _value(facts: FactStore, ticker: str, metric: str, year: int) -> float | None:
+    if metric not in RATIOS:
+        fact = facts.get_fact(ticker, metric, year)
+        return None if fact is None else fact.value
+    spec = RATIOS[metric]
+    now = {m: facts.get_fact(ticker, m, year) for m in spec.inputs}
+    before = {m: facts.get_fact(ticker, m, year - 1) for m in spec.prior_inputs}
+    if any(f is None for f in (*now.values(), *before.values())):
+        return None
+    try:
+        return compute_ratio(metric, {m: f.value for m, f in now.items() if f},
+                             {m: f.value for m, f in before.items() if f})  # fmt: skip
+    except RatioError:
+        return None
+
+
+def recompute(a: QueryAnalysis, facts: FactStore) -> float | None:
+    """The figure a question asks for, straight from the fact store; None if it is not a figure."""
+    if not a.metrics or not a.tickers or not a.fiscal_years:
+        return None
+    metric, years = a.metrics[0], a.fiscal_years
+    if a.query_type is QueryType.COMPARISON:
+        values = [_value(facts, t, metric, years[-1]) for t in a.tickers]
+        return None if None in values else max(v for v in values if v is not None)
+    if a.query_type is QueryType.TREND and len(years) >= 2:
+        start, end = (_value(facts, a.tickers[0], metric, y) for y in (years[0], years[-1]))
+        if start is None or end is None:
+            return None
+        return measure_change(start, end, years[-1] - years[0]).relative
+    return _value(facts, a.tickers[0], metric, years[-1])
+
+
+def reference_is_verified(example: GoldExample, facts: FactStore, analyzer: QueryAnalyzer) -> bool:
+    expected = example.expected.numeric
+    if expected is None:
+        return True  # a refusal or a name: nothing to recompute
+    value = recompute(analyzer.analyze(example.question), facts)
+    return value is not None and abs(value - expected.value) <= _CLOSE * abs(expected.value)
+
+
+def regrade_run(
+    run_dir: Path, gold: Mapping[str, GoldExample], facts: FactStore, analyzer: QueryAnalyzer
+) -> list[Regraded]:
+    out = []
+    for line in (run_dir / "results.jsonl").read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        row: dict[str, Any] = json.loads(line)
+        example = gold[row["id"]]
+        if example.question != row["question"]:
+            raise ValueError(f"{row['id']}: the gold question changed since this run")
+        answer = None if row["answer"] is None else Answer.model_validate(row["answer"])
+        known = reference_is_verified(example, facts, analyzer)
+        verdict = grade(example.question, example.expected, answer, reference_verified=known)
+        out.append(Regraded(row["id"], row["question"], answer, row["correct"], verdict))
+    return out
+
+
+def counts(rows: Sequence[Regraded]) -> dict[str, int]:
+    tally = Counter(r.verdict.grade.value for r in rows)
+    return {g.value: tally[g.value] for g in Grade}
+
+
+def render_comparison(run: str, model: str, rows: Sequence[Regraded]) -> str:
+    """The original and revised scores side by side, with every changed answer."""
+    scored = [r for r in rows if r.original is not None]
+    before, after = sum(bool(r.original) for r in scored), counts(rows)
+    n = len(scored)
+    broken = sum(r.failed_response for r in rows)
+    lines = [
+        f"# Grading comparison: `{run}`",
+        "",
+        f"Model: {model}. Generated by `scripts/regrade_saved_run.py`; the recorded answers and",
+        "their original grades are unchanged.",
+        "",
+        "**Rule v1 (original).** A figure is correct when it is within a relative tolerance: 0.1%",
+        "for reported figures, 2% for ratios, 3% for growth.",
+        "",
+        "**Rule v2 (revised).** It must be within that tolerance and equal the expected value",
+        "rounded to the decimals shown, with the right unit and sign.",
+        "",
+        "| | Rule v1 | Rule v2 |",
+        "|---|---|---|",
+        f"| Correct | {before} of {n} ({before / n:.1%}) "
+        f"| {after['correct']} of {n} ({after['correct'] / n:.1%}) |",
+        "",
+        "## All answers under rule v2",
+        "",
+        "| Grade | Answers |",
+        "|---|---|",
+        *[f"| {g.replace('_', ' ').capitalize()} | {c} |" for g, c in after.items()],
+        "",
+        f"{broken} of the answers without a reference are raw tool-call text, not answers.",
+        "",
+        "## Changed grades",
+        "",
+        "| Question | Answer (unchanged) | v1 | v2 | Reason |",
+        "|---|---|---|---|---|",
+    ]
+    for r in rows:
+        if r.changed:
+            text = " ".join((r.answer.text if r.answer else "").split()).replace("|", "\\|")
+            old = "correct" if r.original else "incorrect"
+            new = f"{r.verdict.grade.value} | {r.verdict.reason}"
+            lines.append(f"| {r.question} | {text} | {old} | {new} |")
+    return "\n".join(lines) + "\n"

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import Literal
 
 DAYS = 365.0
 
@@ -145,11 +146,29 @@ def compute_ratio(
     return spec.compute(current, prior or {})
 
 
-def format_value(value: float, kind: str) -> str:
+UsdScale = Literal["dollars", "million", "billion"]
+
+
+def format_usd(value: float, scale: UsdScale = "dollars") -> str:
+    """Exact dollars unless a shorter form is asked for by name, so rounding is never a surprise.
+
+    An amount too small for the chosen scale is written out in full: $400,000 is not "$0 million".
+    """
+    size, places = {"dollars": (1.0, 0), "million": (1e6, 0), "billion": (1e9, 1)}[scale]
+    amount = f"{abs(value) / size:,.{places}f}"
+    if not any(digit in amount for digit in "123456789"):
+        if scale != "dollars" and value:
+            return format_usd(value)
+        value = 0.0  # no "-$0"
+    unit = "" if scale == "dollars" else f" {scale}"
+    return f"{'-' if value < 0 else ''}${amount}{unit}"
+
+
+def format_value(value: float, kind: str, usd_scale: UsdScale = "dollars") -> str:
     if kind == "ratio":
         return f"{value * 100:.1f}%"
     if kind == "multiple":
         return f"{value:.2f}x"
     if kind == "days":
         return f"{value:.1f} days"
-    return f"${value:,.0f}"
+    return format_usd(value, usd_scale)
