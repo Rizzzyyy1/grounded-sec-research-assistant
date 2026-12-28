@@ -1,62 +1,209 @@
 # FinSight
 
-**A grounded, citation-first financial research assistant** — hybrid RAG over SEC filings,
-deterministic XBRL analytics, and a tool-using agent (Claude, or a free local model via Ollama —
-ADR-0011), with an evaluation harness that reports confidence intervals and admits where the
-system is weak.
+**Ask about a company's finances and get figures you can trace to the SEC filing they came from.**
+
+FinSight reads the annual reports and financial data of 12 large US companies. Tested code does every
+calculation. A language model can explain and cite, but its figures are checked against the source.
 
 [![CI](https://github.com/Rizzzyyy1/grounded-sec-research-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/Rizzzyyy1/grounded-sec-research-assistant/actions)
-![python](https://img.shields.io/badge/python-3.11%20|%203.12%20|%203.13-blue)
-![types](https://img.shields.io/badge/mypy-strict-success)
-![lint](https://img.shields.io/badge/ruff-clean-success)
+![Python 3.11 to 3.13](https://img.shields.io/badge/python-3.11%20to%203.13-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-> **Status:** all eight phases are built and tested against real SEC data (12 companies,
-> 60 10-Ks, 23,221 chunks, 9,178 XBRL facts). The same `ResearchAgent` tool loop that would run
-> Claude has been **run live for the first time against a free, local model** (`--llm ollama`,
-> `llama3.2:3b`, ADR-0011) — no API key needed, `finsight doctor` checks it. **`--llm claude`
-> itself remains unrun** (no API key available); the two must not be conflated — see
-> [what is and isn't measured](#what-is-and-isnt-measured).
+![Company overview: Apple's revenue, net income and margins for fiscal 2021 to 2025](docs/images/overview.png)
 
----
+**Live demo:** not deployed yet. You can [run it locally](#run-it) with no API key.
 
-## The idea
+## The problem
 
-A chatbot answering *"How did Apple's gross margin change over three years and why?"* can return
-unsupported figures, incorrect calculations, or missing citations. Financial research needs traceable evidence.
-FinSight splits the problem by **what kind of truth each part needs**:
+Ask a chatbot how much Microsoft's revenue grew and it may give a wrong figure, with no way to check it.
+In finance that is worse than no answer. FinSight gives each kind of question to the part that can be trusted
+with it:
 
-| Part of an answer | Source of truth | Mechanism |
+| Question | Who answers | How you can check |
 |---|---|---|
-| **Numbers** (revenue, margins, ROE…) | SEC **XBRL** structured facts | Deterministic tools + tested calculators — the model never does the maths |
-| **Explanations** (drivers, risks, strategy) | Text of the 10-K | Hybrid retrieval (dense + BM25 → RRF) with **validated citations** |
-| **Trust** | Evaluation | Reproducible harness: retrieval, numeric accuracy, abstention, cost, latency — with confidence intervals |
+| Figures, ratios, growth, comparisons | Tested code over the SEC's structured data (XBRL) | Formula, inputs and a link to the filing |
+| What a report says | Search over 60 annual reports | Quoted passage and a link to its section |
+| Explanations, in the full version | A language model that must cite its sources | Citations and figures are checked automatically |
+| "Should I buy it?" | Nobody | Declined |
 
-It **abstains** when evidence is missing and **declines** requests for investment advice.
+**Why keep the model away from the arithmetic?** The recorded runs show it. On the same 34 questions, code
+with tools got 32 right. A small local model with tools got 26, and all eight of its misses were growth rates
+or ratios.
 
 ## Results
 
-Result tables below were collected by `scripts/collect_results.py` from evaluation artifacts.
-Raw per-run files in `reports/runs/` are not included in this public repository, so a fresh clone
-cannot independently recompute all tables or paired statistics. The prose summarizes recorded runs. The gold set is **automatically derived** (numeric answers
-come from the same XBRL store used by the tools; they are *not* independently human-verified) — [read the caveats](docs/EVALUATION.md#21-what-gold_v1-actually-is).
+From the [release check](reports/demo_verification.md) on 28 December 2026 and the
+[evaluation summary](reports/evaluation_summary.md).
 
-> **Dataset revision:** the natural-probe figures below are historical results from the earlier
-> `gold_v2_draft` wording and source labels. The draft was revised on 2026-09-23; these figures
-> are not scores for the revised file. See the [decision log](docs/BENCHMARK_REVIEW_DECISIONS.md).
+| What was measured | Result | How to read it |
+|---|---|---|
+| New financial questions, first attempt | **58 of 61 correct** | Expected answers were calculated outside this project, from the raw SEC files. No miss gave a wrong figure |
+| Same questions after fixing the misses | 109 of 109, with an earlier set of 48 | A regression test. It shows nothing broke, not that the app is always right |
+| Annual figures since 2021 matched to SEC data | 1,537 of 1,537 | [Reconciliation](reports/filing_reconciliation.md) |
+| Keyword search finds the right section, companies kept out of tuning | **8 of 15 (53.3%)** | Weak, and the more realistic score |
+| The same on questions used for tuning | 89.7% of 29 | Optimistic |
+| Investment-advice questions declined | 47 of 50 | Three got through |
+| Response time in the demo | 13 to 41 ms median by task | One laptop, one request at a time, **no AI model running** |
+| Automated tests | 1,016 passed, 90% coverage | Python 3.13 on macOS |
 
-> **Stricter grading (2026-12-26):** the accuracy tables below use the original rule, which allowed
-> a 3% relative error on growth rates. Under a rule that requires the figure to be right at the
-> precision shown, the local agent's test run is **26 of 34 (0.765)**, not 29 of 34 (0.853); the
-> router's 32 of 34 is unchanged. [Every changed grade](reports/grading_comparison.md) ·
-> [plain-language summary with definitions](reports/evaluation_summary.md).
->
-> **Repeated use:** the local agent first scored 25 of 34 on this test set and reached 29 after fixes made
-> across nine runs on the same questions. **Data fixes (2026-12-27):** Amazon's fiscal 2025 net income and
-> cash-flow figures and J&J's research spending were wrong and are corrected; no table below used them.
->
-> **"Held-out" below** means companies not used for tuning. Failures on them were later read and the
-> set was reused, so none of these scores is an independent test
-> ([record](docs/DATASET_INTEGRITY.md)).
+**Every question set was written by AI and none has been reviewed by a person.** Some questions were reused
+while the system was being improved. Treat the scores as measurements on familiar questions
+([record](docs/DATASET_INTEGRITY.md)).
+
+## What it does
+
+![An answer about Microsoft's revenue growth, with its formula and two SEC sources](docs/images/assistant.png)
+
+* **Research assistant:** plain-English questions about figures, growth, ratios and report text.
+* **Company overview and comparison:** interactive charts and tables by fiscal year, for one company or up to
+  four side by side.
+* **Filing search:** passages from 60 annual reports, with links.
+* **Recorded AI answers:** all 49 answers from one model run, including the wrong ones.
+* **Evaluation:** the scores above, with their definitions and weaknesses, inside the app.
+
+It also handles what usually goes wrong: fiscal years that end in different months, restated figures, stock
+splits, and trailing twelve-month totals that look like annual ones.
+
+| Compare companies | Search filings |
+|---|---|
+| ![Revenue of Apple, Microsoft and NVIDIA](docs/images/comparison.png) | ![Search results for export controls](docs/images/filing-search.png) |
+| **Recorded AI answers, mistakes included** | **Evaluation page** |
+| ![Recorded AI answers, filtered to the incorrect ones](docs/images/recorded-answers.png) | ![Evaluation and methodology](docs/images/evaluation.png) |
+
+## Two versions
+
+| | Full version, on your computer | Public demo |
+|---|---|---|
+| Calculations and charts | Live | Live |
+| Search | Meaning and keywords combined (Qdrant + BM25) | Keywords only (BM25) |
+| AI answers | Live, from a local Llama model through Ollama | **Recorded.** No model runs |
+| Citation and figure checks on AI answers | Yes | Shown with the recorded answers |
+| Data | DuckDB, built from SEC downloads | Small ready-made copy in `demo_data/` |
+| Needs | About 35 minutes to index, 2 GB for the model | A normal laptop, no key |
+
+A Claude integration is written and unit-tested but **has never been run**.
+
+## How it works
+
+```mermaid
+flowchart LR
+    sec[(SEC EDGAR)] --> ing[Ingestion<br/>rate-limited, cached]
+    ing --> facts[(DuckDB<br/>9,178 figures)]
+    ing --> text[(Search index<br/>23,221 passages)]
+    q([Question]) --> g{Advice or<br/>off-topic?}
+    g -- yes --> no([Declined])
+    g -- no --> r[Router or AI agent]
+    facts --> calc[Calculators] --> r
+    text --> search[Search] --> r
+    r --> check[Check citations<br/>and figures] --> a([Answer with sources])
+```
+
+* **Ingestion.** A client that respects the SEC's access rules downloads filings and structured data. The
+  parser picks the right tag, works out the fiscal year and keeps the filing number with every figure.
+* **Calculations.** 27 reported figures feed 18 ratios plus growth measures, each with a registered formula.
+  The code refuses when a result would mislead, such as growth from a loss.
+  [Every figure and formula](docs/DATA_DICTIONARY.md).
+* **Search.** Reports are split by section. The full version merges keyword and embedding results (reciprocal
+  rank fusion).
+* **Answer checks.** A citation to a source that does not exist is replaced with `[unverified]`. A figure that
+  appears in no source or tool result is flagged. These checks catch errors; they do not prove an answer
+  right. In the recorded run, 20 of 49 answers carried a flag.
+
+More: [architecture](docs/ARCHITECTURE.md) · [design](docs/DESIGN.md) · [decision records](docs/adr/README.md)
+
+## Run it
+
+**The demo:** Python 3.13, no key, no model.
+
+```bash
+git clone https://github.com/Rizzzyyy1/grounded-sec-research-assistant.git
+cd grounded-sec-research-assistant
+python3.13 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+streamlit run streamlit_app.py
+```
+
+**The full version:** see [setup](docs/SETUP.md) for ingestion, the local model, Docker and troubleshooting.
+
+**The tests:**
+
+```bash
+make install && make check    # lint, format, strict types, architecture rules, tests
+```
+
+Unit tests use fakes for the network and models, so they need no keys. GitHub runs them on Python 3.11, 3.12
+and 3.13. A separate job installs the demo from scratch and checks it on Linux.
+
+## Tech stack
+
+Python · DuckDB · pandas · BM25 · Qdrant · FastEmbed (BGE-small) · Ollama (Llama 3.2) · FastAPI · Streamlit ·
+Plotly · Pydantic · pytest · Hypothesis · Playwright · mypy (strict) · Ruff · GitHub Actions · Docker
+
+## Known limits
+
+* Twelve companies, and annual reports for five fiscal years. It is not a market-wide tool.
+* Search often misses. A quoted passage may share words with a question without answering it.
+* 118 figures from before fiscal 2021 have a filing number but no link.
+* The local model was wrong on 8 of 34 questions, and its first run on them scored 22, not 26. Its answers
+  took about 14 seconds at the median; the demo's response times say nothing about this.
+* The advice filter is rule-based. It missed 3 of 50.
+* Johnson & Johnson's net income for 2021 to 2023 is not on the same basis as its revenue. Answers say so.
+
+[All limitations](docs/LIMITATIONS.md) · [What was and was not measured](docs/FINDINGS.md#what-is-and-isnt-measured) ·
+[Errors found and fixed](docs/ERROR_ANALYSIS.md)
+
+## What could come next
+
+1. Questions written and checked by people, then run once.
+2. Better section matching for reports with an unusual layout, such as JPMorgan's.
+3. A larger model, compared with the current one on questions neither has seen.
+
+## Documentation
+
+| Topic | Where |
+|---|---|
+| Data: sources, traps, quality checks | [DATA](docs/DATA.md) · [coverage](docs/coverage.md) |
+| Figures, formulas and data lineage | [DATA_DICTIONARY](docs/DATA_DICTIONARY.md) |
+| Evaluation method, findings and past exposure | [EVALUATION](docs/EVALUATION.md) · [FINDINGS](docs/FINDINGS.md) · [DATASET_INTEGRITY](docs/DATASET_INTEGRITY.md) |
+| Errors found and fixed | [ERROR_ANALYSIS](docs/ERROR_ANALYSIS.md) |
+| Setup and troubleshooting | [SETUP](docs/SETUP.md) |
+| Public demo and deployment | [DEMO](docs/DEMO.md) |
+| Limits and risks | [LIMITATIONS](docs/LIMITATIONS.md) |
+| History and plans | [ROADMAP](docs/ROADMAP.md) · [project overview](docs/PORTFOLIO.md) |
+
+<details>
+<summary>Repository layout</summary>
+
+```
+configs/          universe.yaml (12 companies, known gaps, pinned CIK) · retrieval.yaml (ablation presets)
+data/             raw → processed → indexes (git-ignored) · eval/ question sets (tracked)
+demo_data/        everything the public demo needs, built from public SEC filings
+streamlit_app.py  entry point of the public demo
+docs/             design, data, evaluation, limitations, setup, demo · adr/ decisions · images/
+notebooks/        01 data quality · 02 corpus EDA · 03 peer analysis · 04 retrieval error analysis   (executed, outputs committed)
+reports/          RESULTS.md · ablation tables · per-run summaries
+scripts/          build and check the demo · recalculate reference answers · collect results
+src/finsight/
+  ingestion/      rate-limited, cached EDGAR client · XBRL facts · DuckDB store · quality checks
+  processing/     iXBRL cleaning · Item splitting · tables · section-aware chunking · contextual headers
+  indexing/       embeddings · Qdrant · BM25 · resumable builder + manifest
+  retrieval/      query analysis · dense · sparse · RRF · rerank · Retriever facade
+  generation/     Claude + Ollama wrappers · prompts · context · citations · figure verification · RAG pipeline
+  analytics/      ratios · DuPont + attribution · trends · peers · risk-factor diff · tone
+  agent/          tools · deterministic router · LLM research agent
+  evaluation/     gold builder · metrics · runners · ablation · bootstrap stats · judges · reports
+  api/  ui/       FastAPI service · Streamlit app
+tests/            unit (hermetic) · integration (real data, retrieval regression gate)
+```
+
+</details>
+
+<details>
+<summary>All evaluation tables (generated by <code>scripts/collect_results.py</code>)</summary>
+
+These use the original grading rule and the full version's hybrid search. They are not demo scores. Raw run
+files are not in this repository, so a fresh clone cannot recompute them. Figures for `gold_v2_draft` belong to
+an [earlier wording](docs/BENCHMARK_REVIEW_DECISIONS.md) of those questions.
 
 <!-- RESULTS:START -->
 ### End-to-end accuracy on `gold_v1` (rule-based: numbers, names, abstention)
@@ -234,214 +381,12 @@ saturates, not what a production deployment would sustain. Scaling paths are in
 `docs/LIMITATIONS.md` (multiple workers need the Qdrant *server* - embedded mode is single-process).
 <!-- RESULTS:END -->
 
-### What the evidence says
+</details>
 
-1. **Numbers should come from tools, not text.** Answering numeric questions from retrieved passages
-   scores ~0.2; the same questions through XBRL tools score ~0.94 on the **held-out test companies**
-   (paired difference +0.73, 95% CI [0.59, 0.88]; 25 questions only the tools get right, none the
-   other way). *Caveat, now measured:* the router's rules were developed against the gold set's
-   templated phrasing. On 38 differently-worded questions (`gold_v2_draft`, taken before any fix) the
-   router scores **0.69** [0.50, 0.85], not 0.94, while the retrieval baseline stays near 0.27 - the
-   gap survives natural phrasing, but the 0.94 was optimistic. The natural probe also found the
-   advice guardrail let all 4 naturally phrased advice requests through (abstention recall 3/9); it is fixed (7/9), and that re-run is flagged in-sample.
-2. **The contextual header is worth it.** Prefixing each chunk with `company | form FY | Item` lifts BM25
-   recall@8 from 0.586 to 0.897 (paired CI [+0.155, +0.483]) — and explains much of BM25's edge over
-   dense retrieval on these templated questions.
-3. **The reranker did not earn its default slot.** It improves ordering (nDCG@8 0.35 → 0.43) but not
-   recall@8, at ~16× the latency (2.5 s vs 0.16 s). Since the model sees all 8 passages regardless of
-   order, it is opt-in (`hybrid_rerank` preset). With n = 29 dev questions this is a cost argument, not a
-   significance claim.
-4. **Retrieval generalises worse than the dev number suggests.** Recall@8 is 0.90 on dev but **0.57 on the
-   held-out test companies** (n = 15, wide interval). That is mean recall, 8.5 of 15: nine questions found
-   a gold section (one of them only half of a two-section label) and six found none. BM25 alone, which
-   the public demo uses, scores 0.90 on dev and 0.53 on test. Error analysis: all 9 misses across both
-   splits (3 dev, 6 test) are "right filing, wrong section" — JPMorgan files its real MD&A under Item 15, and generic questions ("describe the
-   business") legitimately match MD&A text. Metadata filters are worth +0.20 recall on test. I did **not**
-   tune to fix these (see [error analysis](docs/ERROR_ANALYSIS.md)); note that test failures were inspected,
-   so that split is no longer a clean holdout.
-5. **Chunk size and overlap are not sharply tuned - and the 15% overlap is unproven.** On BM25 (dense
-   half not measured: ~35 min per re-embed), 200- and 800-token chunks are statistically
-   indistinguishable from 400, and *no* overlap scores 0.914 vs 0.897 for the 15% default (CI of the
-   difference [-0.086, +0.121]). Only 30% overlap is reliably worse (-0.121, CI excludes 0). The default
-   was chosen on convention, not on this evidence.
-6. **How many chunks to retrieve.** Recall@k on dev climbs 0.45 (k=1) -> 0.90 (k=8) -> 0.98 (k=16), so
-   k=8 (~2,400 context tokens) is a cost/coverage compromise rather than a plateau.
-7. **Capacity is modest and measured.** One worker on a laptop: ~80 req/s for XBRL/DuckDB endpoints
-   (peaking at concurrency 4), ~6-7 req/s for hybrid-retrieval questions, zero errors; throughput
-   *falls* past the knee. See the [load test](reports/load_test.md) for scope limits.
-8. **The extractive baseline over-answers.** It quotes any passage sharing words with an unanswerable
-   question ("current share price today" → a buyback table). That is the dangerous failure an LLM's
-   abstention behaviour is meant to fix — local-agent abstention results are reported above; Claude-specific behavior remains unmeasured.
+## Development
 
-## Architecture
+Built by Rizwan Ahmmed with substantial AI assistance, including Claude Code. Commits keep their AI
+co-author lines, and no AI review is presented as human review ([details](docs/PORTFOLIO.md#development-process)).
 
-```mermaid
-flowchart LR
-    q([Question]) --> g[Guardrails] --> a[Query analysis<br/>tickers · years · type]
-    a --> r[Hybrid retriever<br/>dense ‖ BM25 → RRF]
-    a --> t[Tools<br/>XBRL facts · ratios · peers]
-    r --> l[Agent: Claude or Ollama / router]
-    t --> l
-    l --> v[Validators<br/>citations · figures]
-    v --> ans([Answer<br/>text + citations + trace + cost])
-    sec[(SEC EDGAR)] --> ing[Ingestion] --> idx[(Qdrant · BM25 · DuckDB)]
-    idx --> r
-    idx --> t
-```
-
-Details, sequence diagrams and the data model: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-## Quickstart
-
-Requires Python ≥ 3.11 (developed on 3.13). Ingestion needs a contact email for SEC's fair-access policy.
-
-```bash
-git clone https://github.com/Rizzzyyy1/grounded-sec-research-assistant.git
-cd grounded-sec-research-assistant
-make install-all                       # venv + every extra
-cp .env.example .env                   # then set FINSIGHT_SEC__USER_AGENT="Your Name you@example.com"
-
-finsight ingest                        # 60 10-Ks + XBRL facts from SEC EDGAR (~30 s, cached)
-finsight coverage --write docs/coverage.md
-finsight process                       # parse + chunk -> data/processed/chunks.parquet (~20 s)
-finsight index                         # embed 23k chunks with BGE-small (~35 min on an M1 CPU; resumable)
-finsight eval gold                     # build the 147-question gold set
-
-finsight ask "What was Apple's revenue in fiscal 2024?" --llm extractive     # no API key needed
-finsight eval run --system router --split test                              # score a system
-python scripts/collect_results.py --readme                                  # refresh the results block
-
-finsight serve &  finsight ui          # API on :8000, Streamlit on :8501
-```
-
-**Try the actual LLM agent for free**, no API key (ADR-0011) - CLI, or the API and web UI (ADR-0012):
-
-```bash
-brew install ollama && brew services start ollama && ollama pull llama3.2:3b   # ~2 GB, one time
-finsight doctor                                                                 # confirms it's reachable
-finsight ask "What was Apple's revenue in fiscal 2024?" --llm ollama --system agent
-finsight eval run --system agent --llm ollama --split test --workers 1 --name agent-ollama-test
-
-finsight serve --llm ollama &  finsight ui   # /readyz shows llm_provider: "ollama (llama3.2:3b)"
-# open http://localhost:8501/Ask, pick mode "agent" - answers cost $0.0000, verified live end to end
-```
-
-With an Anthropic key (`ANTHROPIC_API_KEY` or `ant auth login`) the same commands run Claude instead:
-`finsight ask "..." --llm claude --system agent`, `finsight eval run --system agent --llm claude`.
-This has not been done on the machine this was built on - see [what is and isn't measured](#what-is-and-isnt-measured).
-
-**Docker** (API + UI + Qdrant server): `docker compose up --build` — see [docker-compose.yml](docker-compose.yml).
-Built and run live end to end (all three services healthy, UI opened in a browser, a real
-`/v1/query` answered through host Ollama, container→host reachability confirmed) — `make
-docker-smoke` reruns that same check. Not yet run: `finsight ingest`/`process`/`index` inside
-the container against the live corpus (verified only at a 200-chunk scale, ERROR_ANALYSIS.md 3h)
-and `--llm claude` in Docker (needs a real API key).
-
-For a Docker demo, check `docker compose ps` before opening the UI: the `finsight-ui-1`
-container's published host port is the one to use. The default is
-`http://127.0.0.1:8501/Ask`. If `.env` assigns `FINSIGHT_UI_PORT=8511` and
-`FINSIGHT_API_PORT=8010`, use `http://127.0.0.1:8511/Ask` and
-`http://127.0.0.1:8010/readyz` instead.
-Another project may own the defaults; a response on port 8501 or 8000 alone does not
-verify that FinSight is running. The FinSight readiness response includes
-`index_chunks` and `llm_provider`.
-
-**Public demo** (one process, no API key, no cost): see [docs/DEMO.md](docs/DEMO.md).
-
-## Status
-
-| Phase | Theme | Status |
-|---|---|---|
-| 0 | Foundations: typed config & schemas, CLI, CI, docs | ✅ |
-| 1 | Data layer: EDGAR client, XBRL facts, DuckDB, coverage | ✅ |
-| 2 | Parsing & section-aware chunking | ✅ |
-| 3 | Indexing & hybrid retrieval | ✅ |
-| 4 | Grounded generation, citations, guardrails | ✅ |
-| 5 | Evaluation harness, gold set, ablations | ✅ |
-| 6 | Agent & financial analytics | ✅ |
-| 7 | API (FastAPI) & UI (Streamlit) | ✅ |
-| 8 | Docker, CI regression gate, docs, notebooks | ✅ |
-
-[Roadmap and per-phase details](docs/ROADMAP.md).
-
-## What is and isn't measured
-
-| Measured with real data | Measured live, **free local model only** (`--llm ollama`) | Implemented and unit-tested, **not** run live |
-|---|---|---|
-| XBRL parsing vs 14 published figures; 0 unexplained gaps; identity holds in 278 periods | `ResearchAgent` tool loop: dev + test + the natural-phrasing probe, all vs the router (ERROR_ANALYSIS 3c) | `--llm claude` specifically; LLM judge; refusal-fallback request shape |
-| Section detection: 60/60 filings yield all core Items | 12-question manual smoke test across 5 categories (`scripts/smoke_test_agent.py`) | `finsight ingest`/`process`/`index` run *inside* the Docker container against the real corpus (`finsight index` was smoke-tested to 200 chunks there, not the full 23,221, ERROR_ANALYSIS 3h) |
-| API load test (no LLM), hermetic test suite, import-linter contracts | `finsight serve --llm ollama` end to end: `/readyz`, a real `/v1/query`, and the Streamlit Ask page in a browser (ADR-0012); **the full Docker Compose stack (`api`+`ui`+`qdrant`), also end to end, same way** (ERROR_ANALYSIS 3h) | `--llm claude` in Docker (needs a real API key); multi-worker/Qdrant-server scaling under load |
-| Retrieval ablations, header ablation, metadata-filter effect |  | Streaming beyond replayed trace events |
-| Tool router vs RAG, paired, on held-out companies |  | Human-verified gold set (`gold_v2`) |
-
-A free local model is not Claude - `llama3.2:3b` is roughly 1/50th the parameter count. Results in
-the middle column are evidence about the *architecture* (does the tool loop work end to end, does
-it ground and cite, does it abstain), not a preview of `--llm claude`'s quality or cost.
-
-## Repository tour
-
-```
-configs/          universe.yaml (12 companies, known gaps, pinned CIK) · retrieval.yaml (ablation presets)
-data/             raw → processed → indexes (git-ignored) · eval/gold_v1.jsonl (tracked)
-docs/             DESIGN · ARCHITECTURE · DATA · EVALUATION · ERROR_ANALYSIS · LIMITATIONS · ROADMAP · coverage · adr/
-notebooks/        01 data quality · 02 corpus EDA · 03 peer analysis · 04 retrieval error analysis   (executed, outputs committed)
-reports/          RESULTS.md · ablation tables · per-run summaries
-scripts/          build_notebooks · collect_results · make_regression_fixture · ablation_header_bm25
-src/finsight/
-  ingestion/      rate-limited, cached EDGAR client · XBRL facts · DuckDB store · quality checks
-  processing/     iXBRL cleaning · Item splitting · tables · section-aware chunking · contextual headers
-  indexing/       embeddings · Qdrant · BM25 · resumable builder + manifest
-  retrieval/      query analysis · dense · sparse · RRF · rerank · Retriever facade
-  generation/     Claude + Ollama wrappers · prompts · context · citations · figure verification · RAG pipeline
-  analytics/      ratios · DuPont + attribution · trends · peers · risk-factor diff · tone
-  agent/          tools · deterministic router · LLM research agent
-  evaluation/     gold builder · metrics · runners · ablation · bootstrap stats · judges · reports
-  api/  ui/       FastAPI service · Streamlit app
-tests/            unit (hermetic) · integration (real data, retrieval regression gate)
-```
-
-## Engineering practices
-
-* **Typed and strict** — `mypy --strict`, frozen Pydantic models with `extra="forbid"`.
-* **Hermetic tests** — embedder, vector store, LLM and HTTP sit behind protocols with fakes; CI needs no
-  network, model download or API key. Property-based tests (Hypothesis) cover the fiscal calendar, rate
-  limiter, chunker and DuPont identity.
-* **Regression gate in CI** — retrieval quality on 182 real 10-K passages must stay above a committed baseline.
-* **Bugs caught by tests and real data** are written up in
-  [docs/ERROR_ANALYSIS.md](docs/ERROR_ANALYSIS.md) (XOM's reorganised CIK, leaking hidden iXBRL text, a
-  DuckDB thread-safety race, years read as $2 B, a "clean" check that was joining nothing, …).
-* **Polite by construction** — one rate limiter enforces SEC's fair-access policy; credentials are never
-  part of settings or logs.
-* **Decisions recorded** — [Architecture Decision Records](docs/adr/) with alternatives and consequences.
-
-## What this demonstrates
-
-| Skill area | Where to look |
-|---|---|
-| **AI / ML engineering** — hybrid retrieval, tool-using agents, prompt caching, guardrails, serving | `retrieval/`, `generation/`, `agent/`, `api/` |
-| **Data science** — evaluation design, bootstrap CIs, paired tests, ablations, error analysis, honest limits | `evaluation/`, `docs/EVALUATION.md`, `docs/ERROR_ANALYSIS.md` |
-| **Data analysis / SQL** — DuckDB analytics, data-quality checks, restatement analysis, EDA notebooks | `ingestion/xbrl/`, `notebooks/01`, `notebooks/02` |
-| **Financial analysis** — ratios, DuPont attribution, peer benchmarking, fiscal-period alignment, XBRL semantics | `analytics/`, `notebooks/03`, `docs/DATA.md` |
-| **Software engineering** — architecture, typing, testing strategy, CI, config, observability, Docker | whole repo |
-
-## Documentation
-
-[Design](docs/DESIGN.md) · [Architecture](docs/ARCHITECTURE.md) · [Data & known traps](docs/DATA.md) ·
-[Evaluation](docs/EVALUATION.md) · [Error analysis](docs/ERROR_ANALYSIS.md) · [Limitations](docs/LIMITATIONS.md) ·
-[Roadmap](docs/ROADMAP.md) · [Coverage report](docs/coverage.md) · [ADRs](docs/adr/README.md) ·
-[Project overview](docs/PORTFOLIO.md) · [Load test](reports/load_test.md)
-
-## Development process
-
-Developed with substantial AI assistance, including Claude Code; commit co-author attribution is
-retained. See the [project overview](docs/PORTFOLIO.md) for implementation evidence and limits,
-and the [dataset integrity record](docs/DATASET_INTEGRITY.md) for evaluation exposure.
-
-## Disclaimer
-
-FinSight is a research tool built on public SEC filings. It provides **information, not investment
-advice**, and may contain errors — verify against the cited source passage.
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+FinSight gives information, not investment advice. It can be wrong; check the cited source.
+SEC filings are public records. FinSight is not affiliated with the SEC. Code: [MIT](LICENSE).

@@ -31,25 +31,9 @@ The selection is deliberately adversarial for the pipeline:
 
 ## 3. Canonical metrics (XBRL)
 
-`ingestion/xbrl/concepts.py` maps company-specific `us-gaap` tags to canonical metrics with
-**ordered fallbacks**. Initial set:
-
-| Canonical metric | Statement | Type | Primary tag(s) (first that exists wins) |
-|---|---|---|---|
-| `revenue` | Income | duration | `Revenues`, `RevenueFromContractWithCustomerExcludingAssessedTax`, `SalesRevenueNet` |
-| `cost_of_revenue` | Income | duration | `CostOfRevenue`, `CostOfGoodsAndServicesSold` |
-| `gross_profit` | Income | duration | `GrossProfit` (else `revenue − cost_of_revenue`; `n/a` for banks) |
-| `operating_income` | Income | duration | `OperatingIncomeLoss` |
-| `net_income` | Income | duration | `NetIncomeLoss`, `ProfitLoss` |
-| `eps_diluted` | Income | duration | `EarningsPerShareDiluted` |
-| `total_assets` | Balance | instant | `Assets` |
-| `total_liabilities` | Balance | instant | `Liabilities` (else `Assets − StockholdersEquity`) |
-| `shareholders_equity` | Balance | instant | `StockholdersEquity` |
-| `cash_and_equivalents` | Balance | instant | `CashAndCashEquivalentsAtCarryingValue` |
-| `long_term_debt` | Balance | instant | `LongTermDebtNoncurrent`, `LongTermDebt` |
-| `operating_cash_flow` | Cash flow | duration | `NetCashProvidedByUsedInOperatingActivities` |
-| `capex` | Cash flow | duration | `PaymentsToAcquirePropertyPlantAndEquipment` |
-| `free_cash_flow` | derived | duration | `operating_cash_flow − capex` |
+`ingestion/xbrl/concepts.py` maps company-specific `us-gaap` tags to 27 canonical metrics with **ordered
+fallbacks**. The full list, every ratio formula and the path from filing to answer are in the
+[data dictionary](DATA_DICTIONARY.md).
 
 Derived metrics are computed in `analytics/`, never stored as if reported. Every derived value
 returns its **inputs and formula** so it can be audited in the answer.

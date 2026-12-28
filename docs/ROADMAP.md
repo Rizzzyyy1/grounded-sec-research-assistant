@@ -194,12 +194,10 @@ the container - the Docker stack was verified for *serving*, not for regeneratin
    (a) a narrower, differently-shaped fix for a comparison/ratio's dropped `cite_as` (`nat-cmp-015`):
    match a stated *computed* value back to the tool call that produced it, not to a fact's own raw
    value - one case observed, not yet enough to design the general version from (3f);
-   (b) extend the filing catalogue so a "latest restated value" fact can be cited even when its own
-   accession was never downloaded (~20% of citation-hygiene failures before 3f, still real) - needs
-   a live EDGAR fetch per missing accession, not done here;
-   (c) a `compute_growth`-style tool for `trend` questions (mirroring `compute_ratio`'s
-   formula+citation shape), closing the one bucket where the model still computes a figure itself
-   instead of a tool doing it (one instance observed arithmetically wrong);
+   (b) ~~extend the filing catalogue so a "latest restated value" fact can be cited~~ **Done** for the
+   demo: 344 filings listed, 118 figures from before fiscal 2021 still without a link;
+   (c) ~~a `compute_growth`-style tool for `trend` questions~~ **Done** (ADR-0014); the local model has not
+   been run again with it;
    (d) re-measure `gold_v1` dev citation hygiene against all three fixes - test is now re-measured
    (0.0% → 55.0%), dev is not; see `scripts/collect_results.py`'s "Citation hygiene" caveat.
    ~~Audit `attribute_claims` for false attribution~~ **Done**: a manual review sample (auto-attached,

@@ -39,6 +39,31 @@ local path, personal email address or key is left in any file. `scripts/check_de
 
 ## Deploy
 
-On <https://share.streamlit.io>, create an app from this repository with main file `streamlit_app.py`
-and Python 3.13. No secrets are needed, and none should be added. To take it down, delete the app
-there. To undo a release, revert the merge commit; the app redeploys from the branch.
+Not deployed yet. The release check ran on a Mac only. On a pull request, GitHub installs the demo on Linux,
+runs `scripts/verify_demo.py` and prints its memory use. **Read that number before deploying.**
+
+| Setting on <https://share.streamlit.io> | Value |
+|---|---|
+| Repository and branch | `Rizzzyyy1/grounded-sec-research-assistant`, `main` |
+| Main file | `streamlit_app.py` |
+| Python (Advanced settings) | 3.13 |
+| Packages | `requirements.txt` in the repository root, exact versions |
+| Settings file | `.streamlit/config.toml` |
+| Data | `demo_data/` in the repository, 28 MB; nothing is downloaded |
+| Secrets and environment variables | none; do not add any |
+
+**Memory is the main risk.** The demo peaked at 531 MB on a Mac. Streamlit's
+[published limits](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app) are about
+690 MB guaranteed and 2.7 GB at most, and may change without notice. That leaves some room, but it was measured
+on one computer, and many visitors at once were not tested. An app without visitors goes to sleep, so the first
+visit after a quiet day takes longer.
+
+After deploying, open every page once, ask the first example question (the answer should say 32.9%), open one SEC
+link, and try it on a phone. Only then add the address to the README.
+
+### If something goes wrong
+
+* **"Oh no" or a resource message:** open "Manage app" and read the log. Reboot once. If it returns, delete the
+  app and keep the demo local until memory use is lower.
+* **Undo a release:** `git revert -m 1 <merge commit>` on `main` and push. The app rebuilds by itself.
+* **Take it down:** delete the app on share.streamlit.io. The repository is not affected.
