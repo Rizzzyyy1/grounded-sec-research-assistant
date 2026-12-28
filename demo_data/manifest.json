@@ -1,0 +1,58 @@
+{
+  "description": "Data behind the FinSight public demo. Public SEC filings only.",
+  "source": "SEC EDGAR: XBRL company facts and 10-K documents",
+  "terms": "https://www.sec.gov/about/webmaster-frequently-asked-questions",
+  "built_at": "2026-12-27T04:57:10Z",
+  "built_by": "scripts/build_demo_bundle.py",
+  "rows": {
+    "facts": 9178,
+    "companies": 12,
+    "filings": 344,
+    "passages": 23221,
+    "saved_answers": 49
+  },
+  "content_sha256": {
+    "facts": "10bfb40c8aae2a81cf403480c541a09afa0babe7ac8f42e537f4b9cb659d1459",
+    "companies": "5ac23603de661aacf1cd71611e6089da7305482262cd06acb73399a81512163a",
+    "filings": "4af4f4edd4a594dde1b83bf019d7d4a844ed7b14efc3f38d204d5ffd8779d2aa",
+    "passages": "04f5a06d9ef24c42757cacb7c93ff16e8508e60e1af76ded089f10cddc35e954"
+  },
+  "files": {
+    "bm25/data.csc.index.npy": {
+      "bytes": 8416768,
+      "sha256": "894f81db8b555141dfba63329a45ce6bafa978726edd890b796f56d4382b9416"
+    },
+    "bm25/ids.json": {
+      "bytes": 557304,
+      "sha256": "83cbe8fb595cb2c01607f6cf70dd6b1d1b099c88ce523f335fa2403d379d14c5"
+    },
+    "bm25/indices.csc.index.npy": {
+      "bytes": 8416768,
+      "sha256": "66c50a2bdc644d386f2a1cce079b5ba459b26b2d2d72936350a9b2fdb81d97a5"
+    },
+    "bm25/indptr.csc.index.npy": {
+      "bytes": 419664,
+      "sha256": "d0ba0345ef9f1ba916531e869e656aea52e5de9e068e1151d127fa0beaa21faf"
+    },
+    "bm25/params.index.json": {
+      "bytes": 224,
+      "sha256": "095397c6765bd4d6a2455bdffebc726610c7b9ce58c89de4e8ac8c1cc8c0acd2"
+    },
+    "bm25/vocab.index.json": {
+      "bytes": 915606,
+      "sha256": "b2d747b9301ca4beb13510b8b424ce5e8d344980875e3c7e64ea05f2e388739b"
+    },
+    "chunks.parquet": {
+      "bytes": 7127744,
+      "sha256": "1785bd046aad695060d8a5b59e2e8ad92b7c827cd3ab18af8644177d21232916"
+    },
+    "facts.duckdb": {
+      "bytes": 2109440,
+      "sha256": "1598b53abeff7571a9342a869a9c84e8b4abd9828bc4317b8a49b2bb7fa9e01a"
+    },
+    "saved_answers.json": {
+      "bytes": 43788,
+      "sha256": "97f39eb8566ee8ebfc0a0f745d614eacde86ee66d39a910575a58a03c785bfc3"
+    }
+  }
+}
