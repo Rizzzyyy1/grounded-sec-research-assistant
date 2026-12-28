@@ -6,7 +6,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from finsight.ui.components.text import plain_dollars
+from finsight.ui.components.text import link_to_repository, plain_dollars
 
 st.set_page_config(page_title="FinSight - Evaluation", layout="wide")
 st.title("Evaluation and methodology")
@@ -14,7 +14,7 @@ st.title("Evaluation and methodology")
 REPORTS = Path("reports")
 summary = REPORTS / "evaluation_summary.md"
 if summary.is_file():
-    st.markdown(plain_dollars(summary.read_text(encoding="utf-8")))
+    st.markdown(link_to_repository(plain_dollars(summary.read_text(encoding="utf-8"))))
 else:
     st.info("The evaluation summary is not included in this copy.")
 

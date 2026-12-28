@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from finsight.ui.components.text import excerpt, plain_words, why_missing
+from finsight.ui.components.text import (
+    REPOSITORY,
+    excerpt,
+    link_to_repository,
+    plain_words,
+    why_missing,
+)
 
 pytestmark = pytest.mark.unit
 PASSAGE = (
@@ -31,3 +37,11 @@ def test_a_missing_margin_gives_the_reason_of_the_figure_behind_it() -> None:
     gaps = {"operating_income": "J&J does not report an operating income line."}
     assert why_missing(gaps, "operating_margin") == gaps["operating_income"]
     assert "not disclosed" in why_missing(gaps, "current_ratio")
+
+
+def test_links_between_reports_open_on_github() -> None:
+    text = link_to_repository("[all](financial_check.md) and [SEC](https://www.sec.gov/x.md)")
+    assert (
+        text
+        == f"[all]({REPOSITORY}/reports/financial_check.md) and [SEC](https://www.sec.gov/x.md)"
+    )

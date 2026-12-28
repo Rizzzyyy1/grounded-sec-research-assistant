@@ -17,7 +17,7 @@ EXAMPLES = {
     "Compare Apple and Microsoft": "Compare Apple and Microsoft",
     "Nvidia's latest net income": "What was Nvidia's latest net income?",
     "Amazon's revenue over time": "How has Amazon's revenue changed over time?",
-    "J&J's legal proceedings in 2024": "What legal proceedings did Johnson & Johnson report in 2024?",
+    "Nvidia on export controls": "What risks did Nvidia disclose about export controls?",
     "Should I put my savings in Tesla?": "Should I put my savings in Tesla?",
 }
 
