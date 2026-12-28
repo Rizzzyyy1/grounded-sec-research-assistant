@@ -5,13 +5,18 @@
 FinSight reads the annual reports and financial data of 12 large US companies. Tested code does every
 calculation. A language model can explain and cite, but its figures are checked against the source.
 
+[![Live demo](https://img.shields.io/badge/live_demo-open_the_app-FF4B4B?logo=streamlit&logoColor=white)](https://finsight-rizwan-ahmmed.streamlit.app)
 [![CI](https://github.com/Rizzzyyy1/grounded-sec-research-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/Rizzzyyy1/grounded-sec-research-assistant/actions)
 ![Python 3.11 to 3.13](https://img.shields.io/badge/python-3.11%20to%203.13-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ![Company overview: Apple's revenue, net income and margins for fiscal 2021 to 2025](docs/images/overview.png)
 
-**Live demo:** not deployed yet. You can [run it locally](#run-it) with no API key.
+### [Open the live demo](https://finsight-rizwan-ahmmed.streamlit.app)
+
+No account or API key is needed. It runs on free hosting that sleeps when nobody visits, so the
+first visit after a quiet day takes longer. The demo calculates figures and searches filings live. No AI model runs in it: AI answers are
+shown as recordings. You can also [run it locally](#run-it).
 
 ## The problem
 
