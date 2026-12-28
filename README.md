@@ -228,7 +228,7 @@ Accuracy by question type on the **test** split (exploratory: few questions per 
 
 ### Citation hygiene (answers with a valid citation and no flagged claim/figure)
 
-Accuracy alone hides this: a fluent answer can score correct on the numbers it states while citing nothing, or citing a source that does not exist. The router's text fallback and the free local agent both score far below the extractive baseline (which can only ever quote, so it is close to 100% by construction) - this is the more honest read of how "grounded" each system actually is, and it is not visible in the accuracy tables above. "Citing a source that does not exist" is still counted as a failure here either way, but it no longer reaches the reader looking like a real citation: any label the model writes that this run cannot back up is rewritten to `[unverified]` before the answer leaves the pipeline (`generation/citations.py::repair_citations`, ERROR_ANALYSIS.md row 26) - confirmed to leave these numbers unchanged by re-running the natural-phrasing probe after the fix. **The agent row's test column reflects four further fixes** (`agent/tools.py::_register_fact` giving XBRL facts a real citation; a `computed_metric` tool-selection fix; `generation/citations.py::attribute_claims` giving a genuinely-paraphrased-but-unbracketed claim a real citation instead of leaving it uncited - ERROR_ANALYSIS.md 3d/3e/3f; then a manual audit of that mechanism against the full underlying evidence, which found and fixed one confirmed false attribution and a separate warning-suppression bug, tightening what counts as support - ERROR_ANALYSIS.md 3g): test accuracy rose 0.735 -> 0.853 and citation hygiene 0.0% -> 32.5% with zero new regressions at any stage (paired per-question diff against the immediately prior run each time, including the audit's own fix). The audit's fix traded coverage for precision by design - an earlier, unaudited pass of the fourth fix briefly reached 55.0% before the false-attribution risk it carried was found and closed. **The dev column has not been re-measured against any of the four**; no improvement is claimed until it is measured.
+Accuracy alone hides this: a fluent answer can score correct on the numbers it states while citing nothing, or citing a source that does not exist. The router's text fallback and the free local agent both score far below the extractive baseline (which can only ever quote, so it is close to 100% by construction) - this is the more honest read of how "grounded" each system actually is, and it is not visible in the accuracy tables above. "Citing a source that does not exist" is still counted as a failure here either way, but it no longer reaches the reader looking like a real citation: any label the model writes that this run cannot back up is rewritten to `[unverified]` before the answer leaves the pipeline (`generation/citations.py::repair_citations`, ERROR_ANALYSIS.md row 26) - confirmed to leave these numbers unchanged by re-running the natural-phrasing probe after the fix. **The agent row's test column reflects four further fixes** (`agent/tools.py::_register_fact` giving XBRL facts a real citation; a `computed_metric` tool-selection fix; `generation/citations.py::attribute_claims` giving a genuinely-paraphrased-but-unbracketed claim a real citation instead of leaving it uncited - ERROR_ANALYSIS.md 3d/3e/3f; then a claim-by-claim audit of that mechanism against the full underlying evidence, which found and fixed one confirmed false attribution and a separate warning-suppression bug, tightening what counts as support - ERROR_ANALYSIS.md 3g): test accuracy rose 0.735 -> 0.853 and citation hygiene 0.0% -> 32.5% with zero new regressions at any stage (paired per-question diff against the immediately prior run each time, including the audit's own fix). The audit's fix traded coverage for precision by design - an earlier, unaudited pass of the fourth fix briefly reached 55.0% before the false-attribution risk it carried was found and closed. **The dev column has not been re-measured against any of the four**; no improvement is claimed until it is measured.
 
 | System | dev | test |
 |---|---|---|
@@ -367,7 +367,7 @@ Machine: arm64 / Darwin, 8 logical cores, 16 GB; localhost; ONE uvicorn worker; 
   (31-43 req/s)**: past the knee, added concurrency only adds queueing. Tail latency at 16 is
   ~25x the p50 at 1 for the router. This is the signature of a serialised critical section
   (`db_lock` around DuckDB, deliberately added after a thread-safety race - see ERROR_ANALYSIS)
-  plus one Python process, not of the network. I have not profiled to confirm which of the two
+  plus one Python process, not of the network. It was not profiled to confirm which of the two
   dominates; treat that as a hypothesis.
 * **The RAG path saturates at ~6-7 req/s regardless of concurrency**: it is CPU-bound in the
   embedding model and BM25 scoring, so more client threads only lengthen the queue
@@ -383,10 +383,10 @@ saturates, not what a production deployment would sustain. Scaling paths are in
 
 </details>
 
-## Development
+## About
 
-Built by Rizwan Ahmmed with substantial AI assistance, including Claude Code. Commits keep their AI
-co-author lines, and no AI review is presented as human review ([details](docs/PORTFOLIO.md#development-process)).
+FinSight combines structured SEC data, document retrieval and deterministic financial calculations, so that a
+figure in an answer can be traced to the filing it came from. Maintained by Rizwan Ahmmed.
 
 FinSight gives information, not investment advice. It can be wrong; check the cited source.
 SEC filings are public records. FinSight is not affiliated with the SEC. Code: [MIT](LICENSE).

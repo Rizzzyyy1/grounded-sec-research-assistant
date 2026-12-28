@@ -47,7 +47,7 @@ _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z$\d]|\[(?!S\d))")
 _QUOTE_CHARS = 280
 _MIN_WORDS_FOR_CLAIM = 6
 UNVERIFIED_MARKER = "[unverified]"
-# Calibrated against real traces from a manual audit reading the *full* underlying passage text a
+# Calibrated against real traces from a claim-by-claim audit reading the *full* underlying passage text a
 # citation resolves to, not the trimmed display quote - the two can differ a lot on a long chunk,
 # and an earlier pass of this calibration was itself wrong for exactly that reason (ERROR_ANALYSIS
 # 3g). The audit found no threshold on this bag-of-words ratio cleanly separates two real classes

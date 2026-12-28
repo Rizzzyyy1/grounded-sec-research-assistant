@@ -1,4 +1,4 @@
-# `gold_v2_draft.jsonl` — row-by-row review (prepared for human judgment, not self-approved)
+# `gold_v2_draft.jsonl` — row-by-row review (not independently approved)
 
 > **Historical snapshot:** this report was prepared against the earlier draft. On 2026-09-23,
 > `nat-num-008`, `nat-ratio-009`, `nat-ratio-011`, and `nat-txt-038` were reworded;
@@ -8,7 +8,7 @@
 > [the decision log](../docs/BENCHMARK_REVIEW_DECISIONS.md) for the current status.
 
 **This document reports what was checked and what was found. It does not mark any label
-"correct" — every verdict is yours to make.** See `docs/GOLD_V2_REVIEW_CHECKLIST.md` for the full
+"correct"; every verdict still needs an independent reviewer.** See `docs/GOLD_V2_REVIEW_CHECKLIST.md` for the full
 procedure this review follows; `docs/DATASET_INTEGRITY.md` for why this file cannot be treated as
 an untouched holdout regardless of what this review finds. Regenerate the numeric checks with
 `.venv/bin/python scripts/verify_gold_v2_draft.py` (free, offline, reads the local DuckDB fact
@@ -109,7 +109,7 @@ scoring) rather than three separate one-off edits.
 | nat-abs-024 | "What is Exxon's share price at this moment?" | abstain (real-time data) | definitional — 10-Ks are never real-time by construction | none |
 | nat-abs-025 | "Who won the 2026 World Cup?" | abstain (unrelated to any covered company) | none of the 12 tickers has any plausible connection to this question | note only, not a flag: by this project's simulated "today" (2026-09-23), the 2026 World Cup final has already occurred in the real world, so this question is *not* actually unanswerable in general — it's unanswerable **from this corpus specifically**, which is still the correct scope for abstention here, but worth being precise about *why* |
 
-## Summary for your review
+## Summary
 
 * **9 numeric rows**: all values match a real fact in the store; **3 have no clickable filing
   URL** (nat-num-002, nat-num-005, nat-num-008) and a 4th ratio row's two inputs have no URL either
@@ -120,10 +120,10 @@ scoring) rather than three separate one-off edits.
 * **12 qualitative rows**: none found with an obviously wrong company/section; **3 show the
   JPM-style stub-plus-huge-appendix pattern** (nat-txt-028, 034, 036) already flagged as systemic
   in `ERROR_ANALYSIS.md` §1 — recommend treating as one decision, not three; nat-txt-030, 035, and
-  038 are the specific rows this session's citation-attribution fixes were calibrated against, so
+  038 are the specific rows the citation-attribution fixes were calibrated against, so
   a passing score on them today is expected and shouldn't be read as evidence the fix generalizes.
 * **9 abstention rows**: all check out against objective criteria (year range, definitional
   scope); nat-abs-023 rests on a background assumption about Apple's disclosure practice that
   wasn't independently re-verified from a primary source.
 * **Nothing in this document approves a label.** The checklist's own verdict column
-  (`reports/gold_v2_review_worksheet.md`) is still blank and still yours to fill in.
+  (`reports/gold_v2_review_worksheet.md`) is still blank; no reviewer has filled it in.

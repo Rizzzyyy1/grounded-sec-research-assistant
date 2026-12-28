@@ -20,7 +20,7 @@ Machine: arm64 / Darwin, 8 logical cores, 16 GB; localhost; ONE uvicorn worker; 
   (31-43 req/s)**: past the knee, added concurrency only adds queueing. Tail latency at 16 is
   ~25x the p50 at 1 for the router. This is the signature of a serialised critical section
   (`db_lock` around DuckDB, deliberately added after a thread-safety race - see ERROR_ANALYSIS)
-  plus one Python process, not of the network. I have not profiled to confirm which of the two
+  plus one Python process, not of the network. It was not profiled to confirm which of the two
   dominates; treat that as a hypothesis.
 * **The RAG path saturates at ~6-7 req/s regardless of concurrency**: it is CPU-bound in the
   embedding model and BM25 scoring, so more client threads only lengthen the queue

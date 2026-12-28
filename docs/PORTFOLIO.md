@@ -40,15 +40,18 @@ without obtaining those artifacts or performing new runs. Claude integration is 
 but no live Claude evaluation is reported. Load-test results cover one worker and exclude
 live LLM generation; they do not establish production capacity.
 
-## Development process
+## Engineering decisions
 
-This repository was developed with substantial AI assistance, including Claude Code.
-Commit co-author trailers preserve that attribution. AI-assisted implementation and review
-are distinct from independent validation: tests and recorded experiments support specific
-claims, while draft labels and unmeasured paths remain explicitly identified.
+| Decision | Reason |
+|---|---|
+| Calculate figures in code, not with a language model | A small model with the right inputs still gave wrong growth rates ([ADR-0014](adr/0014-strict-grading-and-deterministic-growth.md)) |
+| Keep the filing number with every figure | Each result can be traced and reconciled with SEC data |
+| Keyword search only in the public demo | It fits a small free host and needs no key ([ADR-0013](adr/0013-self-contained-public-demo.md)) |
+| Report the first run on new questions | Later runs only show that nothing broke |
+| Enforce package boundaries in CI | Calculations stay free of database, network and model code |
 
-Design rationale and alternatives are documented in the [architecture decisions](adr/README.md).
-[CLAUDE.md](../CLAUDE.md) contains contributor workflow instructions, not evaluation evidence.
+Tests and recorded runs support specific claims. Question labels have not been independently reviewed, and paths
+that were never run are listed as such. All decisions and their alternatives: [decision records](adr/README.md).
 
 ## Remaining validation
 
