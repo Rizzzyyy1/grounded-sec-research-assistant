@@ -23,9 +23,15 @@ from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 import duckdb
+from playwright.sync_api import Browser as ChromeBrowser
 from playwright.sync_api import ConsoleMessage, Error, Page, Response, sync_playwright
 
 WAIT = 60_000
+RENDER, STEP = 20_000, 100  # longest wait for a page to be drawn, and how often to look, in ms
+PHONE = (
+    "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/140.0.0.0 Mobile Safari/537.36"
+)
 PAGES = {
     "Research assistant": "FinSight",
     "Company overview": "Company overview",
@@ -64,6 +70,43 @@ MADE_OF = {
     "Revenue": ("revenue", None),
     "Net income": ("net_income", None),
 }
+
+
+#: How far the page has come. Streamlit shows a page's heading first and fetches Plotly afterwards; until
+#: then a placeholder stands where the chart will be. What is left of the last page is marked stale.
+READ_PAGE = """() => {
+  const shown = e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
+  const marks = '.barlayer .point path, .scatterlayer .points path';
+  return {
+    headings: [...document.querySelectorAll('h1')].filter(shown).map(e => e.textContent.trim()),
+    charts: [...document.querySelectorAll('[data-testid=stPlotlyChart]')].map(c => ({
+      stale: c.closest('[data-stale=true]') !== null,
+      visible: shown(c),
+      marks: [...c.querySelectorAll(marks)].filter(shown).length,
+    })),
+    placeholders: document.querySelectorAll('[data-testid=stSkeleton]').length,
+  };
+}"""
+
+
+def page_problems(page: dict[str, Any], heading: str, charts: int) -> list[str]:
+    """What is still missing before the charts of the page called ``heading`` can be judged."""
+    out = []
+    if heading not in page["headings"]:
+        out.append(f"the page is headed {page['headings']}, not {heading!r}")
+    stale = sum(c["stale"] for c in page["charts"])
+    if stale:
+        out.append(f"{stale} charts are left over from before")
+    if len(page["charts"]) - stale != charts:
+        out.append(f"{len(page['charts']) - stale} charts on the page, not {charts}")
+    for i, c in enumerate(page["charts"], start=1):
+        if not c["stale"] and not c["visible"]:
+            out.append(f"chart {i} has no size")
+        elif not c["stale"] and not c["marks"]:
+            out.append(f"chart {i} is empty: no bar or point was drawn")
+    if out and page["placeholders"]:
+        out.append(f"{page['placeholders']} placeholders are still waiting for content")
+    return out
 
 
 class Published:
@@ -136,30 +179,31 @@ def chart_problems(chart: dict[str, Any], want: Series, year: str, *, money: boo
 class Network:
     """Every failed request and browser message, with where it came from. Nothing is dropped."""
 
-    def __init__(self, page: Page) -> None:
-        self.page = page
+    def __init__(self) -> None:
         self.failed: list[dict[str, Any]] = []
         self.messages: list[dict[str, Any]] = []
         self.worked: set[str] = set()
-        page.on("response", self._response)
+
+    def watch(self, page: Page) -> None:
+        def response(r: Response) -> None:
+            if r.status < 400:
+                self.worked.add(urlsplit(r.url).path)
+                return
+            self.failed.append({"url": r.url, "status": r.status, "type": r.request.resource_type,
+                                "page": page.url, "reason": r.status_text})  # fmt: skip
+
+        def console(m: ConsoleMessage) -> None:
+            if m.type == "error":
+                url = str(m.location.get("url", ""))
+                self.messages.append({"text": m.text[:300], "url": url, "page": page.url})
+
+        page.on("response", response)
         page.on("requestfailed", lambda r: self.failed.append(
             {"url": r.url, "status": None, "type": r.resource_type, "page": page.url,
              "reason": r.failure or "unknown"}))  # fmt: skip
-        page.on("console", self._console)
+        page.on("console", console)
         page.on("pageerror", lambda e: self.messages.append(
             {"text": str(e)[:300], "url": "", "page": page.url}))  # fmt: skip
-
-    def _response(self, r: Response) -> None:
-        if r.status < 400:
-            self.worked.add(urlsplit(r.url).path)
-            return
-        self.failed.append({"url": r.url, "status": r.status, "type": r.request.resource_type,
-                            "page": self.page.url, "reason": r.status_text})  # fmt: skip
-
-    def _console(self, m: ConsoleMessage) -> None:
-        if m.type == "error":
-            url = str(m.location.get("url", ""))
-            self.messages.append({"text": m.text[:300], "url": url, "page": self.page.url})
 
     def explain(self, url: str, status: int | None, reason: str) -> str | None:
         """Why a failed request is harmless, or None. Each reason needs its own evidence."""
@@ -248,24 +292,33 @@ class Browser:
         self.page.keyboard.type(words)
         self.page.keyboard.press("Enter")
 
+    def until(self, problems: Callable[[], list[str]]) -> None:
+        """Ask again until nothing is wrong. After RENDER milliseconds, fail with what still is."""
+        found = ["the page could not be read"]
+        for _ in range(RENDER // STEP + 1):
+            with contextlib.suppress(Error):  # an element was replaced while being read: read again
+                found = problems()
+                if not found:
+                    return
+            self.page.wait_for_timeout(STEP)
+        raise AssertionError(f"after {RENDER // 1000} s: {'; '.join(found)}")
+
+    def charts(self, count: int, title: str) -> None:
+        """Wait until this page, not the one before, has drawn all its charts."""
+        heading = PAGES[title]
+        self.until(lambda: page_problems(self.page.evaluate(READ_PAGE), heading, count))
+
     def chart(self, nth: int, want: Series, year: str, *, money: bool) -> None:
         """Wait until the nth chart shows exactly ``want``, or say how it differs."""
         plots = self.page.locator("[data-testid=stPlotlyChart] .js-plotly-plot")
-        problems = ["no chart was drawn"]
-        for _ in range(60):  # 15 seconds; a chart is redrawn a moment after its menu changes
-            if plots.count() > nth:
-                with contextlib.suppress(Error):  # replaced while being read: read it again
-                    drawn = plots.nth(nth).evaluate(READ_CHART)
-                    problems = chart_problems(drawn, want, year, money=money)
-                    if not problems:
-                        return
-            self.page.wait_for_timeout(250)
-        raise AssertionError(f"chart {nth + 1}: {'; '.join(problems)}")
 
-    def charts(self, count: int) -> None:
-        found = self.page.locator("[data-testid=stPlotlyChart]").count()
-        if found != count:
-            raise AssertionError(f"{found} charts on the page, not {count}")
+        def differs() -> list[str]:
+            if plots.count() <= nth:
+                return [f"chart {nth + 1} is missing"]
+            drawn = plots.nth(nth).evaluate(READ_CHART)
+            return [f"chart {nth + 1}: {p}" for p in chart_problems(drawn, want, year, money=money)]
+
+        self.until(differs)
 
     def hover(self, nth: int, want: Series, *, money: bool) -> None:
         """Point at every year of a chart and read the label that appears."""
@@ -392,7 +445,7 @@ THREE = ("AAPL", "MSFT", "NVDA")  # what the comparison page opens with
 
 
 def overview(b: Browser, data: Published, ticker: str, year: str) -> None:
-    b.charts(2)
+    b.charts(2, "Company overview")
     b.chart(0, data.company(ticker, MONEY), year, money=True)
     b.chart(1, data.company(ticker, MARGINS), year, money=False)
 
@@ -400,7 +453,7 @@ def overview(b: Browser, data: Published, ticker: str, year: str) -> None:
 def comparison(
     b: Browser, data: Published, tickers: tuple[str, ...], figure: str, year: str
 ) -> None:
-    b.charts(1)
+    b.charts(1, "Company comparison")
     b.chart(0, data.compared(tickers, figure), year, money=figure in MONEY)
 
 
@@ -489,10 +542,13 @@ def search_and_records(b: Browser) -> None:
         )
         count = int(re.findall(r"\((\d+)\)", choice.first.inner_text())[0])
         choice.first.click()
-        b.settle()
-        listed = page.locator("[data-testid=stExpander]").count()
-        if listed != count:
-            raise AssertionError(f"{name} says {count} and lists {listed}")
+        answers = page.locator("[data-testid=stExpander]")
+
+        def wrong() -> list[str]:
+            listed = answers.count()
+            return [] if listed == count else [f"{name} says {count} and lists {listed}"]
+
+        b.until(wrong)
         return count
 
     def recorded() -> None:
@@ -519,19 +575,31 @@ def search_and_records(b: Browser) -> None:
             lambda: (b.go("Evaluation and methodology"), b.see("What 0.567 means")), "11_evaluation")  # fmt: skip
 
 
-def narrow_screen(b: Browser, url: str, data: Published) -> None:
-    """Every page at phone width: by its address, then through the folded menu as a visitor would."""
+def on_a_phone(b: Browser, url: str, data: Published, addresses: list[str]) -> None:
+    """Every page on a phone: by its address, then through the folded menu as a visitor would."""
     page = b.page
-    links = page.locator("[data-testid=stSidebarNavLink]")
-    addresses = [str(a.get_attribute("href")) for a in links.all()]
-    page.set_viewport_size({"width": 390, "height": 844})
+
+    def first_overview() -> None:
+        overview(b, data, "AAPL", "FY2025")
+        b.hover(0, data.company("AAPL", MONEY), money=True)
+
+    def first_comparison() -> None:
+        comparison(b, data, THREE, "Revenue", "FY2025")
+        b.hover(0, data.compared(THREE, "Revenue"), money=True)
+
+    first_view = {"Company overview": first_overview, "Company comparison": first_comparison}
     for i, address in enumerate(addresses, start=1):
         target = urljoin(url.rstrip("/") + "/", address)
         name = urlsplit(target).path.strip("/") or "home"
 
-        def by_address(target: str = target) -> None:
+        title = list(PAGES)[i - 1]  # the menu lists the pages in this order
+
+        def by_address(target: str = target, title: str = title) -> None:
             page.goto(target)
-            page.get_by_role("heading").first.wait_for(state="visible", timeout=WAIT)
+            heading = page.get_by_role("heading", name=PAGES[title], exact=True)
+            heading.first.wait_for(state="visible", timeout=WAIT)
+            if title in first_view:
+                first_view[title]()
 
         b.check(f"phone, by address: {name}", by_address, f"phone_{i}")
 
@@ -541,17 +609,17 @@ def narrow_screen(b: Browser, url: str, data: Published) -> None:
             page.locator("[data-testid=stExpandSidebarButton]").click()
         page.locator("[data-testid=stSidebar][aria-expanded=true]").wait_for(timeout=WAIT)
         b.go(title)
+        # On a phone the open menu covers the page, so it has to close by itself.
+        page.locator("[data-testid=stSidebar][aria-expanded=false]").wait_for(
+            state="attached", timeout=WAIT
+        )
 
     page.goto(url)
     b.settle()
 
     def chart_on_phone(title: str) -> None:
         by_menu(title)
-        if title == "Company overview":
-            overview(b, data, "AAPL", "FY2025")
-        else:
-            comparison(b, data, THREE, "Revenue", "FY2025")
-        page.locator("[data-testid=stPlotlyChart]").first.scroll_into_view_if_needed()
+        first_view[title]()
 
     charted = {
         "Company overview": "phone_chart_overview",
@@ -562,47 +630,79 @@ def narrow_screen(b: Browser, url: str, data: Published) -> None:
         b.check(f"phone, from the menu: {title}", lambda t=title, r=run: r(t), charted.get(title))  # type: ignore[misc]
 
 
+def use_everything(chrome: ChromeBrowser, url: str, out: Path, data: Published) -> dict[str, Any]:
+    """One complete visit, on a desktop and then on a phone, both starting with empty storage."""
+    network = Network()
+    desktop = chrome.new_context(viewport={"width": 1280, "height": 1700})
+    page = desktop.new_page()
+    network.watch(page)
+    b = Browser(page, out)
+    use_the_assistant(b, url)
+    if b.results[0]["ok"]:
+        awkward_questions(b)
+        use_the_charts(b, data)
+        search_and_records(b)
+        links = page.locator("[data-testid=stSidebarNavLink]")
+        addresses = [str(a.get_attribute("href")) for a in links.all()]
+        # Not Playwright's is_mobile: it zooms out to fit, which would hide sideways scrolling.
+        phone = chrome.new_context(
+            viewport={"width": 390, "height": 844}, user_agent=PHONE, has_touch=True
+        )
+        small = Browser(phone.new_page(), out)
+        small.results = b.results
+        network.watch(small.page)
+        on_a_phone(small, url, data, addresses)
+        b = small
+    else:
+        print("The app did not open, so the other pages were not tried. See its own log.")
+    requests, unexplained = network.report()
+
+    def quiet() -> None:
+        if unexplained:
+            raise AssertionError("; ".join(unexplained))
+
+    b.check("every failed request and browser error is explained", quiet)
+    for context in chrome.contexts:
+        context.close()
+    failed = [r["check"] for r in b.results if not r["ok"]]
+    return {"passed": len(b.results) - len(failed), "failed": failed, "checks": b.results,
+            "failed_requests": requests, "console_messages": network.messages,
+            "unexplained": unexplained}  # fmt: skip
+
+
+def combine(visits: list[dict[str, Any]]) -> dict[str, Any]:
+    """The report shows the first visit with a failure, so one bad visit cannot be averaged away."""
+    worst = next((v for v in visits if v["failed"]), visits[0])
+    return {**worst, "visits": [{"passed": v["passed"], "failed": v["failed"]} for v in visits]}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url")
     parser.add_argument("--out", type=Path, default=Path("demo_check/screens"))
     parser.add_argument("--data", type=Path, default=Path("demo_data/facts.duckdb"))
+    parser.add_argument("--repeat", type=int, default=1, help="complete visits, one after another")
     args = parser.parse_args()
-    args.out.mkdir(parents=True, exist_ok=True)
     data = Published(args.data)
+    visits = []
     with sync_playwright() as p:
         try:
             chrome = p.chromium.launch(channel="chrome")
         except Error:
             chrome = p.chromium.launch()
-        page = chrome.new_page(viewport={"width": 1280, "height": 1700})
-        network = Network(page)
-        b = Browser(page, args.out)
-        use_the_assistant(b, args.url)
-        if b.results[0]["ok"]:
-            awkward_questions(b)
-            use_the_charts(b, data)
-            search_and_records(b)
-            narrow_screen(b, args.url, data)
-        else:
-            print("The app did not open, so the other pages were not tried. See its own log.")
-        requests, unexplained = network.report()
-
-        def quiet() -> None:
-            if unexplained:
-                raise AssertionError("; ".join(unexplained))
-
-        b.check("every failed request and browser error is explained", quiet)
+        for n in range(1, args.repeat + 1):
+            out = args.out if n == 1 else args.out.with_name(f"{args.out.name}_visit_{n}")
+            out.mkdir(parents=True, exist_ok=True)
+            print(f"---- visit {n} of {args.repeat}")
+            visits.append(use_everything(chrome, args.url, out, data))
         version = chrome.version
         chrome.close()
-    failed = [r["check"] for r in b.results if not r["ok"]]
-    report = {"chrome": version, "passed": len(b.results) - len(failed), "failed": failed,
-              "checks": b.results, "failed_requests": requests,
-              "console_messages": network.messages, "unexplained": unexplained}  # fmt: skip
     (args.out.parent / "browser.json").write_text(
-        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+        json.dumps({"chrome": version, **combine(visits)}, indent=2) + "\n", encoding="utf-8"
     )
-    sys.exit(1 if failed else 0)
+    for n, v in enumerate(visits, start=1):
+        print(f"visit {n}: {v['passed']} of {len(v['checks'])} passed")
+    sys.exit(1 if any(v["failed"] for v in visits) else 0)
 
 
 if __name__ == "__main__":

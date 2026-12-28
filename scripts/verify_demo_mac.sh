@@ -3,7 +3,7 @@
 #
 #   bash scripts/verify_demo_mac.sh                      data comes from ~/Projects/finsight
 #   FINSIGHT_SOURCE=/path/to/finsight bash scripts/verify_demo_mac.sh
-#   bash scripts/verify_demo_mac.sh --browser            only the app in Chrome, in about two minutes;
+#   bash scripts/verify_demo_mac.sh --browser            only the app in Chrome, three times over;
 #                                                        for troubleshooting, not for a release
 #   FINSIGHT_NO_OPEN=1 bash scripts/verify_demo_mac.sh   do not leave the app open at the end
 #
@@ -249,8 +249,8 @@ healthy() {
 if step 17_health "Clean copy: the app starts on a free port ($PORT)" healthy; then
   if [ -d "/Applications/Google Chrome.app" ] || command -v google-chrome > /dev/null 2>&1 ||
     "$TOOLS/python" -m playwright install chromium > "$RUN/18_chromium.log" 2>&1; then
-    step 18_browser "Chrome: use the app, check every page, take screenshots" \
-      "$TOOLS/python" scripts/browser_check.py "http://localhost:$PORT" --out "$RUN/screens"
+    step 18_browser "Chrome: three complete visits, desktop and phone, with screenshots" \
+      "$TOOLS/python" scripts/browser_check.py "http://localhost:$PORT" --out "$RUN/screens" --repeat 3
   else
     record "NOT RUN" "Chrome: no browser could be installed"
   fi

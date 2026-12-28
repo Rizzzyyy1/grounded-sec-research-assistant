@@ -68,6 +68,8 @@ def chrome(browser: dict[str, Any] | None) -> list[str]:
         out += ["| Step | Result | Seconds |", "|---|---|---|"]
         out += [f"| {c['check']} | {'pass' if c['ok'] else 'FAIL: ' + c['detail']} | {c['seconds']} |"
                 for c in browser["checks"]]  # fmt: skip
+        out += ["", *(f"* Visit {n}: {v['passed']} of {v['passed'] + len(v['failed'])} checks passed"
+                      for n, v in enumerate(browser["visits"], start=1))]  # fmt: skip
         out += ["", f"Chrome {browser['chrome']}. Unexplained requests or errors: "
                 f"{len(browser['unexplained'])}", ""]  # fmt: skip
         out += [f"* {line}" for line in browser["unexplained"]]

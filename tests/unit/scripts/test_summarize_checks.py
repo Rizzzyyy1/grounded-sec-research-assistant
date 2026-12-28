@@ -48,7 +48,13 @@ def test_a_browser_only_run_never_reads_as_a_release_check(
     assert "FAILED: nothing was recorded for browser.json" in script.render(tmp_path)
     probe = {"url": "http://x/Compare/_stcore/health", "status": 404, "type": "fetch", "page": "",
              "reason": "", "explanation": "known"}  # fmt: skip
-    report = {"chrome": "1", "checks": [], "unexplained": [], "failed_requests": [probe]}
+    report = {
+        "chrome": "1",
+        "visits": [{"passed": 38, "failed": []}],
+        "checks": [],
+        "unexplained": [],
+        "failed_requests": [probe],
+    }
     (tmp_path / "browser.json").write_text(json.dumps(report))
     text = script.render(tmp_path)
     assert "PASSED. Browser only: this is not a release check" in text.splitlines()[0]
