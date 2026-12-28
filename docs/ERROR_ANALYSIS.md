@@ -673,7 +673,7 @@ sample this audit method cannot scale to.
   across separate live invocations during this audit (confirmed directly - see `nat-txt-031` and
   `nat-txt-036`'s citation sets differ between two runs of this same code). A specific `S`-number
   from one run is not guaranteed to mean the same thing in another; already documented for tool
-  selection (root `CLAUDE.md`), now also observed at the retrieval layer.
+  selection (`CONTRIBUTING.md`), now also observed at the retrieval layer.
 
 ### Recommendation
 
@@ -727,8 +727,8 @@ it, so the two storage backends are never mixed, but also never share data autom
   no ceiling, so a fresh `pip install` always resolves to whatever is newest - currently seven minor
   versions ahead of the `qdrant/qdrant:v1.12.4` image pinned in `docker-compose.yml`. It happened to
   keep working for the basic calls exercised here (collection create, upsert, search), which is
-  exactly the kind of "works today, breaks on the next dependency bump" risk this project's own
-  `CLAUDE.md` warns about elsewhere. **Fix:** `qdrant-client>=1.9,<1.13` - resolves to `1.12.2`
+  exactly the kind of "works today, breaks on the next dependency bump" risk to
+  avoid. **Fix:** `qdrant-client>=1.9,<1.13` - resolves to `1.12.2`
   against this image, warning gone, reverified live (rebuilt the `api` image, re-ran the same query,
   identical correct answer). The two versions (client ceiling, server image tag) must move together
   from here; the fix comments say so.

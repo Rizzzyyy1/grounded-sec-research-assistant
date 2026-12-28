@@ -166,7 +166,7 @@ Plotly · Pydantic · pytest · Hypothesis · Playwright · mypy (strict) · Ruf
 | Figures, formulas and data lineage | [DATA_DICTIONARY](docs/DATA_DICTIONARY.md) |
 | Evaluation method, findings and past exposure | [EVALUATION](docs/EVALUATION.md) · [FINDINGS](docs/FINDINGS.md) · [DATASET_INTEGRITY](docs/DATASET_INTEGRITY.md) |
 | Errors found and fixed | [ERROR_ANALYSIS](docs/ERROR_ANALYSIS.md) |
-| Setup and troubleshooting | [SETUP](docs/SETUP.md) |
+| Setup and troubleshooting | [SETUP](docs/SETUP.md) · [CONTRIBUTING](CONTRIBUTING.md) |
 | Public demo and deployment | [DEMO](docs/DEMO.md) |
 | Limits and risks | [LIMITATIONS](docs/LIMITATIONS.md) |
 | History and plans | [ROADMAP](docs/ROADMAP.md) · [project overview](docs/PORTFOLIO.md) |
