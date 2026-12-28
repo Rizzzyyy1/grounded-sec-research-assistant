@@ -9,7 +9,7 @@ description = "Grounded, citation-first financial research assistant: hybrid RAG
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [{ name = "Rizwan Ahmed" }]
+authors = [{ name = "Rizwan Ahmmed" }]
 keywords = ["rag", "llm", "finance", "sec-edgar", "xbrl", "retrieval", "evaluation"]
 classifiers = [
     "Programming Language :: Python :: 3",
