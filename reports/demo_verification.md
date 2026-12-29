@@ -71,7 +71,7 @@ database and were skipped there.
 
 Checked on 28 December 2026 at <https://finsight-rizwan-ahmmed.streamlit.app>, running `1fc5d4c` on Streamlit Community
 Cloud with Python 3.13.18. These are manual and scripted checks in one desktop browser in Dhaka. The full browser
-suite has not been run against the live app.
+suite has not been run against the live app. The version after it was checked [the next day](#after-the-update).
 
 | Check | Result |
 |---|---|
@@ -96,8 +96,7 @@ The server itself needed 6 to 20 ms for each of the 40 questions, so nearly all 
 drawing the page. The first chart of a visit took about 7 seconds, because the browser downloads a 4 MB chart
 library once.
 
-**Not measured:** memory on the host, many visitors at once, and waking up after sleep. The first needs the
-[memory log](../docs/DEMO.md#memory-in-the-server-log), which the checked version did not have yet.
+**Not measured:** many visitors at once, and waking up after sleep.
 
 **Found and fixed afterwards:** a link on the evaluation page that led nowhere, an example question that quoted
 a cross-reference instead of an answer, and search words appearing in the private server log.
@@ -105,3 +104,34 @@ a cross-reference instead of an answer, and search words appearing in the privat
 | Live app | Live app at phone size |
 |---|---|
 | ![Company overview on the live app](../docs/images/live-overview.jpg) | <img src="../docs/images/live-phone.jpg" alt="Company comparison at phone size" width="240"> |
+
+### After the update
+
+Checked on 29 December 2026, running `0b6f419`, in a browser frame that sends no cookies and has no stored data, so
+as a visitor who is not signed in.
+
+| Check | Result |
+|---|---|
+| All six pages from the menu, and at phone size | open without errors or sideways scrolling |
+| Twelve questions, among them unsupported ones and investment advice | right figure, or declined as intended |
+| Links to SEC filings, chart pop-ups, company selector, filing search | work |
+| Link from the evaluation page to every question | opens the report on GitHub |
+| 60 more questions, one after another | 0 errors; median 619 ms, 95th percentile 679 ms, slowest 991 ms |
+| Marker words typed as a question and as a search | not in the server log |
+| Network or email addresses in the server log | none |
+
+Memory of the app on the live host, from its own log:
+
+| Moment | Now | Highest so far |
+|---|---|---|
+| Start | 239 MB | 239 MB |
+| Ready, with all data loaded | 571 MB | 604 MB |
+| After all six pages | not logged | under 614 MB |
+| After about 80 questions and searches | not logged | under 614 MB |
+
+The log adds a line only when the highest value has grown by 10 MB, and none appeared. The host reported a limit of
+3,221 MB. There was no restart in the six minutes of this test.
+
+The update first went wrong: the host kept old modules in memory, and the evaluation page failed until the app was
+[rebooted](../docs/DEMO.md#after-a-merge). An earlier restart, at 20:37 UTC on 28 December, has no known cause. Its
+log was no longer available.
