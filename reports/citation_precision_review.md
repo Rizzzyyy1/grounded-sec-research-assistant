@@ -1,7 +1,7 @@
-# Citation precision — manual audit sample (prepared for human judgment)
+# Citation precision — audit sample (not independently reviewed)
 
 **This document reports what was found. It does not mark any citation "correct" — every verdict
-below is a suggestion for you to confirm or overrule, not a self-approval.** Every example here
+below is a proposal that still needs an independent reviewer.** Every example here
 was captured live, against the current committed code (`FINSIGHT_LLM_PROVIDER=ollama`,
 `llama3.2:3b`, `temperature=0, seed=0`), by monkey-patching `attribute_claims` to record the
 model's raw answer text *before* attribution alongside the final text *after* it — so "was this
@@ -106,7 +106,7 @@ though their URLs resolve and they discuss litigation generally. The historical 
 not be presented as six supporting citations. A future answer should put S4/S5/S6 beside the
 respective bullets; this review does not tune the model against this already-used question.
 
-## Summary for your review
+## Summary
 
 * **8 auto-attached citation instances audited** (JPMorgan ×3, P&G ×1, J&J ×4), spanning 2
   different live runs on 3 different companies: **7 of 8 are strong claim-specific matches**;
@@ -114,7 +114,7 @@ respective bullets; this review does not tune the model against this already-use
   historical "biggest cost pressures" wording.
 * **6 model-written citation instances audited** (Tesla, one blanket group): **3 of 6 (S4/S5/S6)
   support specific bullets; 3 of 6 (S1/S2/S3) do not support any bullet**.
-* **This is a small, hand-audited sample** (2 questions instrumented this session for
+* **This is a small sample with no independent reviewer** (2 questions instrumented for
   auto-attachment provenance, 1 for model-written), not a statistically powered study — it is
   consistent with, and adds fresh evidence to, `ERROR_ANALYSIS.md` §3g's earlier finding that the
   tightened mechanism's remaining auto-attachments tend to be genuine, with the P&G case a useful

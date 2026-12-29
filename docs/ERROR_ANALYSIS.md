@@ -24,7 +24,7 @@ year in 44/44 cases and the metadata pre-filters did their job (they are worth +
 | **Genuine ambiguity** — generic phrasing matches MD&A overview prose | "Describe Walmart's / Tesla's business" → Item 7; "main risk factors Walmart discloses" → Item 7; "new risks NVIDIA added" → Item 7 | MD&A legitimately discusses the business and its risks; single-Item gold is too strict |
 | **Vocabulary overlap** across Items | J&J legal proceedings → Items 7/8 (litigation notes); Exxon market risk → Item 16 | Litigation and market-risk disclosures are repeated in the notes |
 
-**What I did not do:** add Item-keyword filtering or boosting. It would fix these templated questions —
+**What was not done:** add Item-keyword filtering or boosting. It would fix these templated questions —
 because the templates *name* the Item — and would look like progress while teaching to the test; a wrong
 hint would also silently exclude the right passage for real queries. **Disclosure:** I looked at the test
 failures for this analysis, so the test split is no longer a clean holdout. The recall@8 figure of 0.567
@@ -60,7 +60,7 @@ generative layer has something to add.
 | 2 | Leap-day fiscal year end (`02-29`) rejected by the validator | Test of clamping logic | Validate against a leap year |
 | 3 | **XOM resolved to a new holding-company CIK with zero 10-Ks; ingestion reported success** | Counting 55 filings instead of 60 | CIK pinning + zero-filings-is-a-failure (ADR-0010); `test_zero_filings_is_a_failure_not_silent_success` |
 | 4 | `ingest --facts-only` wiped download paths/hashes (`INSERT OR REPLACE`), so `process` saw no filings | `process` returned 0 chunks | Merge-on-conflict upsert; `test_reregistering_a_filing_keeps_its_download_metadata` |
-| 5 | **The accounting-identity check "passed" by joining nothing** (a metric never got defined; my own scripted patch silently matched no text) | Suspiciously clean result; reading the file | Report *periods checked*; `test_names_referenced_by_derivations_and_quality_checks_exist` |
+| 5 | **The accounting-identity check "passed" by joining nothing** (a metric never got defined; a scripted patch silently matched no text) | Suspiciously clean result; reading the file | Report *periods checked*; `test_names_referenced_by_derivations_and_quality_checks_exist` |
 | 6 | Parent equity ≠ total equity ≠ + mezzanine: 48 identity "violations" (Tesla, Exxon) | Real data | Three equity metrics; violations 48 → 0 over 278 periods |
 | 7 | Hidden `ix:header` / script text leaked into paragraphs | Test with a hidden node in a leaf `<div>` | Drop non-visible nodes up front |
 | 8 | `<br>` ignored: "a\<br\>b" → "ab" | Parser test | `<br>` becomes whitespace |
@@ -215,7 +215,7 @@ resolving to Apple's FY2024 10-K.
 **Regression, found by re-measuring rather than assuming the fix was free.** Re-running
 `agent-ollama-natural` after adding fact citations: citation hygiene rose 7.7% → 23.1%, but
 accuracy *fell* 0.808 → 0.731, entirely in `comparison`-type questions (`nat-ratio-*`/
-`computed_metric` had already been at 0.000 since before this session's work and did not move -
+`computed_metric` had already been at 0.000 since before this work and did not move -
 verified by diffing every question's `correct` field against the pre-fix baseline, not by
 re-reading the headline number). Root cause is row 27 above: `compare_companies` put a bare
 `"cite_as": null` next to PG's correctly-computed net margin (17.7%) with no formula, no inputs
@@ -424,7 +424,7 @@ citation the model wrote can *resolve* to a real source without that source's co
 *supporting* the sentence it sits in - a different question from "is the id real," and one
 `invalid_ids` cannot answer. `CitationReport.unsupported_ids` (and `CitationHygiene
 .unsupported_citations`) report it separately, deliberately outside `clean`'s definition so
-existing runs stay comparable. In this session's live runs it fired **zero times** - reported
+existing runs stay comparable. In these live runs it fired **zero times** - reported
 plainly rather than implied to be catching something it has not yet been observed to catch; its
 tests (`test_a_resolved_citation_that_does_not_support_its_claim_is_flagged_separately`) construct
 the case directly rather than waiting for one to occur.
@@ -476,7 +476,7 @@ fix added zero accuracy risk on top of it).
 sentence shared enough vocabulary with a retrieved passage. That check (bag-of-words overlap) is a
 *lexical* signal, not an entailment judgement, and the request that triggered this audit was
 specific: lexical overlap does not by itself prove a passage supports a claim. Before trusting
-§3f's numbers, every kind of citation this system produces was read manually against the real,
+§3f's numbers, every kind of citation this system produces was read against the real,
 full underlying evidence - not the 280-character trimmed quote a reader sees - and judged as
 *supports the whole claim*, *contradicts it*, or *insufficient*.
 
@@ -582,10 +582,10 @@ original failing questions, not just the calibration script.
 The existing `citation_hygiene` / `clean` metric (`reports/runs/*/summary.md`) measures **coverage**:
 the fraction of non-abstained answers that end up with a citation on every claim and no flagged
 figure. It says nothing about whether an attached citation is *right*. This audit adds a second,
-explicitly separate, manually-audited measure:
+explicitly separate, separately audited measure:
 
 > **Automatic-attachment precision** - of the citations `attribute_claims` adds (not citations the
-> model wrote itself), the fraction a manual read of the full underlying evidence confirms
+> model wrote itself), the fraction a full read of the underlying evidence confirms
 > genuinely supports the whole claim.
 
 This is a small-sample, qualitative measure (this project has no LLM judge and no second human
@@ -645,7 +645,7 @@ this fix; the one confirmed false positive is the case the fix removes. Not re-m
 count after the fix because, by design, the fix makes new auto-attachments rare enough on this
 sample (2 passage citations survive on the entire 38-question natural probe) that a fresh count
 would be statistically meaningless - reported once, honestly, rather than re-run into a larger
-sample this session's manual-audit method cannot scale to.
+sample this audit method cannot scale to.
 
 ### What the audit did not fix, and why
 
@@ -673,12 +673,12 @@ sample this session's manual-audit method cannot scale to.
   across separate live invocations during this audit (confirmed directly - see `nat-txt-031` and
   `nat-txt-036`'s citation sets differ between two runs of this same code). A specific `S`-number
   from one run is not guaranteed to mean the same thing in another; already documented for tool
-  selection (root `CLAUDE.md`), now also observed at the retrieval layer.
+  selection (`CONTRIBUTING.md`), now also observed at the retrieval layer.
 
 ### Recommendation
 
 Keep automatic attribution enabled, at the tightened threshold and with both vetoes. The evidence
-for this: the one confirmed false positive found in a systematic, multi-question manual audit is
+for this: the one confirmed false positive found in a systematic, multi-question claim-by-claim audit is
 now excluded, verified live against both the original failing question and a same-shape control
 (the JNJ passage that genuinely supports its claim is still attached); the accuracy and correctness
 metrics did not move on any re-run; and the mechanism is a deterministic, auditable proxy, not a
@@ -727,8 +727,8 @@ it, so the two storage backends are never mixed, but also never share data autom
   no ceiling, so a fresh `pip install` always resolves to whatever is newest - currently seven minor
   versions ahead of the `qdrant/qdrant:v1.12.4` image pinned in `docker-compose.yml`. It happened to
   keep working for the basic calls exercised here (collection create, upsert, search), which is
-  exactly the kind of "works today, breaks on the next dependency bump" risk this project's own
-  `CLAUDE.md` warns about elsewhere. **Fix:** `qdrant-client>=1.9,<1.13` - resolves to `1.12.2`
+  exactly the kind of "works today, breaks on the next dependency bump" risk to
+  avoid. **Fix:** `qdrant-client>=1.9,<1.13` - resolves to `1.12.2`
   against this image, warning gone, reverified live (rebuilt the `api` image, re-ran the same query,
   identical correct answer). The two versions (client ceiling, server image tag) must move together
   from here; the fix comments say so.
@@ -793,15 +793,15 @@ it, so the two storage backends are never mixed, but also never share data autom
 * **`--llm claude` in Docker.** No `ANTHROPIC_API_KEY` on this machine (unchanged from every other
   section of this project); only the free Ollama path could be exercised.
 * **Load / concurrency under Docker.** `reports/load_test.md` measured the API on the host with no
-  LLM in the loop; this session's Docker checks are single-request, not a load test. Multi-worker
+  LLM in the loop; these Docker checks are single-request, not a load test. Multi-worker
   scaling would need the Qdrant *server* (already true here) plus multiple `uvicorn` workers sharing
-  one DuckDB connection - `docs/LIMITATIONS.md`'s existing scale caveat, unchanged by this session.
+  one DuckDB connection - `docs/LIMITATIONS.md`'s existing scale caveat, unchanged by this work.
 * **A from-scratch clone.** This ran against a working tree with `data/` and `reports/` already
   populated from many prior sessions' runs - the bind-mount path was verified, not the
   `docker compose run --rm api finsight ingest && ... process && ... index` first-run path a truly
   empty clone would need. The compose file's header comment already documents that sequence; it was
   not executed end to end here.
-* **Containers were stopped, not torn down**, at the end of this session (`docker compose stop`,
+* **Containers were stopped, not torn down**, at the end of these checks (`docker compose stop`,
   not `down`), and the named volume (`qdrant_data`, now holding the 200 real vectors above) was
   never deleted - per the explicit instruction to preserve data. `docker compose up -d` picks the
   stack back up without rebuilding or re-downloading anything.

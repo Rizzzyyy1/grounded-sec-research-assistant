@@ -31,8 +31,8 @@ the original grading rule; under the stricter one the local agent scores 26 of 3
    a gold section (one of them only half of a two-section label) and six found none. BM25 alone, which
    the public demo uses, scores 0.90 on dev and 0.53 on test. Error analysis: all 9 misses across both
    splits (3 dev, 6 test) are "right filing, wrong section" — JPMorgan files its real MD&A under Item 15, and generic questions ("describe the
-   business") legitimately match MD&A text. Metadata filters are worth +0.20 recall on test. I did **not**
-   tune to fix these (see [error analysis](ERROR_ANALYSIS.md)); note that test failures were inspected,
+   business") legitimately match MD&A text. Metadata filters are worth +0.20 recall on test. The system was **not**
+   tuned to fix these (see [error analysis](ERROR_ANALYSIS.md)); note that test failures were inspected,
    so that split is no longer a clean holdout.
 5. **Chunk size and overlap are not sharply tuned - and the 15% overlap is unproven.** On BM25 (dense
    half not measured: ~35 min per re-embed), 200- and 800-token chunks are statistically

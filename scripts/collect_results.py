@@ -135,7 +135,7 @@ def citation_hygiene_section() -> list[str]:
         "XBRL facts a real citation; a `computed_metric` tool-selection fix; "
         "`generation/citations.py::attribute_claims` giving a genuinely-paraphrased-but-unbracketed "
         "claim a real citation instead of leaving it uncited - ERROR_ANALYSIS.md 3d/3e/3f; then a "
-        "manual audit of that mechanism against the full underlying evidence, which found and fixed "
+        "claim-by-claim audit of that mechanism against the full underlying evidence, which found and fixed "
         "one confirmed false attribution and a separate warning-suppression bug, tightening what "
         "counts as support - ERROR_ANALYSIS.md 3g): test accuracy rose 0.735 -> 0.853 and citation "
         "hygiene 0.0% -> 32.5% with zero new regressions at any stage (paired per-question diff "

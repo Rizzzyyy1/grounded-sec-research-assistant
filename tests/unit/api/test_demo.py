@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import logging
 import shutil
 from pathlib import Path
 from types import ModuleType
@@ -280,6 +281,8 @@ def test_demo_answers_over_http(demo_root: Path) -> None:
     url = start_demo(demo_root)
     ready = httpx.get(f"{url}/readyz").json()
     assert ready["status"] == "ready" and ready["index_chunks"] == 5
+    # At INFO, httpx writes request addresses, and with them what a visitor searched for.
+    assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)
 
     def ask(question: str) -> dict[str, object]:
         response = httpx.post(f"{url}/v1/query", json={"question": question})

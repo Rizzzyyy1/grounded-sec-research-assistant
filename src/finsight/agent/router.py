@@ -139,7 +139,8 @@ _ASKS_WHO_OR_WHY = re.compile(r"^\W*(?:who|where|when|why)\b", re.IGNORECASE)
 UNSUPPORTED = (
     "I can look up reported figures, compare companies and quote their annual reports, but I can't "
     "tell which of those this question needs. I don't give opinions, ratings or forecasts. Try "
-    '"What was Apple\'s net income in 2024?" or "What risks did Nvidia disclose?"'
+    '"What was Apple\'s net income in 2024?" or "What risks did Nvidia disclose about '
+    'export controls?"'
 )
 NO_SUCH_FIGURE = (
     "I don't have that figure. I can calculate reported totals such as revenue, net income, cash flow, "

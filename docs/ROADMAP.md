@@ -200,7 +200,7 @@ the container - the Docker stack was verified for *serving*, not for regeneratin
    been run again with it;
    (d) re-measure `gold_v1` dev citation hygiene against all three fixes - test is now re-measured
    (0.0% → 55.0%), dev is not; see `scripts/collect_results.py`'s "Citation hygiene" caveat.
-   ~~Audit `attribute_claims` for false attribution~~ **Done**: a manual review sample (auto-attached,
+   ~~Audit `attribute_claims` for false attribution~~ **Done**: a claim-by-claim review sample (auto-attached,
    model-written, uncited, numeric, comparison, negative, and trend claims, each read against the
    full underlying evidence, not the trimmed display quote) found one confirmed false attribution
    and one separate warning-suppression bug; both fixed and tested against supporting and

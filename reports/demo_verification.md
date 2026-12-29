@@ -2,7 +2,7 @@
 
 Run on 28 December 2026 at version `884bcc6` with `scripts/verify_demo_mac.sh`. Result: **passed**. It ran
 on Python 3.13.2, macOS 15.2 on Apple silicon, and Chrome 159. The app was a clean copy of the
-release, installed from `requirements.txt` alone. **It has not been run on Linux or on a public host yet.**
+release, installed from `requirements.txt` alone. Linux and live-app results are at the end.
 
 This page is copied from that run's recorded output. The run folder itself is not in the repository.
 
@@ -57,3 +57,51 @@ none of this measures AI response time.** 360 requests, 0 errors.
 | Memory after start | 483 MB |
 | Peak memory | 531 MB |
 | Demo data | 28.0 MB, of which search index 18.7 MB |
+
+## Linux
+
+GitHub ran the same demo check on the same day on Ubuntu with Python 3.13.18, before and after the merge
+(pull request 2 and `1fc5d4c`). Both runs passed 23 of 23 checks. Peak memory was 590 MB before the merge and
+585 MB after it. Median response times before the merge were 10 to 59 ms, by task.
+
+The test suite passed on Python 3.11, 3.12 and 3.13 with 999 tests each. Seventeen more need the full local
+database and were skipped there.
+
+## Live app
+
+Checked on 28 December 2026 at <https://finsight-rizwan-ahmmed.streamlit.app>, running `1fc5d4c` on Streamlit Community
+Cloud with Python 3.13.18. These are manual and scripted checks in one desktop browser in Dhaka. The full browser
+suite has not been run against the live app.
+
+| Check | Result |
+|---|---|
+| Start after deployment, including installing packages | about 25 seconds |
+| All six pages, by menu and by direct address | open without errors |
+| Figures, growth, comparisons, margins and rankings | match the published values; one was also read in the SEC filing it links to |
+| Unclear, unsupported and investment-advice questions | asked for details or declined |
+| Filing search, including words that match nothing | works, with a clear message |
+| Charts and their pop-up values | correct |
+| Phone size (390 by 844), all six pages | no sideways scrolling |
+| Errors or restarts in the server log | none |
+
+Waiting time from the click to the finished answer, one visitor, including the internet connection:
+
+| Request | Count | Median | 95th percentile | Slowest | Errors |
+|---|---|---|---|---|---|
+| Question about one figure | 20 | 499 ms | 666 ms | 698 ms | 0 |
+| Question about report text | 20 | 586 ms | 695 ms | 2,661 ms | 0 |
+| Filing search | 10 | 617 ms | not given for 10 | 1,848 ms | 0 |
+
+The server itself needed 6 to 20 ms for each of the 40 questions, so nearly all of the wait is the connection and
+drawing the page. The first chart of a visit took about 7 seconds, because the browser downloads a 4 MB chart
+library once.
+
+**Not measured:** memory on the host, many visitors at once, and waking up after sleep. The first needs the
+[memory log](../docs/DEMO.md#memory-in-the-server-log), which the checked version did not have yet.
+
+**Found and fixed afterwards:** a link on the evaluation page that led nowhere, an example question that quoted
+a cross-reference instead of an answer, and search words appearing in the private server log.
+
+| Live app | Live app at phone size |
+|---|---|
+| ![Company overview on the live app](../docs/images/live-overview.jpg) | <img src="../docs/images/live-phone.jpg" alt="Company comparison at phone size" width="240"> |

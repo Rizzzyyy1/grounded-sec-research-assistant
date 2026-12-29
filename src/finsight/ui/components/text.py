@@ -7,6 +7,7 @@ import re
 CALCULATION = "LIVE FINANCIAL CALCULATION"
 SEARCH = "LIVE KEYWORD DOCUMENT SEARCH"
 RECORDED = "RECORDED AI RESPONSES"
+REPOSITORY = "https://github.com/Rizzzyyy1/grounded-sec-research-assistant/blob/main"
 
 #: Figures the pages offer: canonical name -> (label, kind). Kinds match the chart helpers.
 FIGURES: dict[str, tuple[str, str]] = {
@@ -35,6 +36,11 @@ def plain_dollars(text: str) -> str:
 def plain_words(text: str) -> str:
     """Quoted text shown where Markdown is read: its own symbols must not turn into formatting."""
     return re.sub(r"([\\*_\[\]`#~<>|])", r"\\\1", text)
+
+
+def link_to_repository(markdown: str, folder: str = "reports") -> str:
+    """Links between report files work on GitHub but not inside the app, so point them there."""
+    return re.sub(r"\]\(([\w-]+\.md)(#[\w-]+)?\)", rf"]({REPOSITORY}/{folder}/\1\2)", markdown)
 
 
 def display(value: float, kind: str) -> str:

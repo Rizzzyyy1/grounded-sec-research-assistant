@@ -8,6 +8,7 @@ says. Numeric questions still go through the XBRL tool router (ADR-0013).
 
 from __future__ import annotations
 
+import logging
 import shutil
 import socket
 import tempfile
@@ -24,6 +25,7 @@ from finsight.api.main import create_app
 from finsight.config.settings import Settings, get_settings
 from finsight.config.universe import load_universe
 from finsight.core.exceptions import ConfigError
+from finsight.core.memory import log_memory, watch_memory
 from finsight.indexing.sparse_index import SparseIndex
 from finsight.ingestion.xbrl.store import FactStore
 from finsight.processing.pipeline import read_chunks
@@ -88,4 +90,9 @@ def serve_in_background(app: FastAPI, *, timeout_s: float = 30.0) -> str:
 
 def start_demo(root: Path) -> str:
     """Load the bundle, start the API and return the URL the UI should talk to."""
-    return serve_in_background(create_app(build_demo_services(root), rate_limit=DEMO_RATE_LIMIT))
+    log_memory("start")
+    url = serve_in_background(create_app(build_demo_services(root), rate_limit=DEMO_RATE_LIMIT))
+    # The pages call the API with the search words in the address, which httpx would write to the log.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    watch_memory()
+    return url

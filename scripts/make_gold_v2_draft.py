@@ -11,7 +11,7 @@ What is and is not verified (recorded as ``provenance="draft"``):
 * numeric / ratio / trend / comparison answers are computed from the XBRL fact store (correct by
   construction - the question text, not the answer, is what is new);
 * abstention labels are known by design;
-* gold *sections* for text questions are my draft judgement, checked only to exist in the corpus -
+* gold *sections* for text questions are draft judgement, checked only to exist in the corpus -
   **not** human-verified. Where several sections could legitimately answer, all are listed; read
   those scores with hit@8 (any section) not recall (all sections).
 
