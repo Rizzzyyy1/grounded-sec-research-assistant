@@ -1,10 +1,10 @@
 # Human review checklist for `gold_v2_draft.jsonl`
 
 **This document tells you what to check and how. It does not check anything itself, and nothing
-in this repository marks a label "verified" on its own — that is a judgment only you can make.**
+in this repository marks a label "verified" on its own — that is a judgment for a human reviewer.**
 Review improves labels, but cannot make these repeatedly used questions an untouched holdout.
-Claude prepared the worksheet and the verification commands below; Claude has not approved any
-label, and should not be treated as having done so.
+The worksheet and the verification commands below were prepared with an AI model. No label has been
+approved by it or by a person.
 
 ## Why this exists
 
@@ -137,6 +137,6 @@ Once you've worked through a row:
 ## What this checklist is not
 
 It is not a substitute for reading the filings. It is not a claim that any row is currently
-correct or incorrect. It is not something Claude can complete on your behalf, because "does this
+correct or incorrect. It is not something a model can complete, because "does this
 section actually answer the question" and "is this the right abstention call" are exactly the
 judgments a human-verified gold set exists to certify.

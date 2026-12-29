@@ -95,7 +95,7 @@ class FastEmbedder:
         size = self._settings.batch_size
         for start in range(0, len(texts), size):
             idx = order[start : start + size]
-            batch = [texts[i] for i in idx]
+            batch = [texts[int(i)] for i in idx]
             out[idx] = np.asarray(
                 list(self._model.embed(batch, batch_size=len(batch))), dtype=np.float32
             )
@@ -106,7 +106,8 @@ class FastEmbedder:
     def embed_query(self, text: str) -> Vectors:
         raw = list(self._model.embed([self._settings.query_prefix + text]))
         vector = np.asarray(raw[0], dtype=np.float32)
-        return vector / max(float(np.linalg.norm(vector)), 1e-12)
+        unit: Vectors = vector / max(float(np.linalg.norm(vector)), 1e-12)
+        return unit
 
 
 def make_embedder(settings: EmbeddingSettings) -> Embedder:
